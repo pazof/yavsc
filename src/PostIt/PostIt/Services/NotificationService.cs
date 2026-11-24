@@ -16,6 +16,13 @@ public sealed class NotificationService
     public void Post(string message, StatusSeverity severity = StatusSeverity.Info, string? actionLabel = null, Action? action = null)
         => Avalonia.Threading.Dispatcher.UIThread.Post(() => Show(message, severity, actionLabel, action));
 
+        public void PostInfo(string message, string? actionLabel = null, Action? action = null)
+            => Post(message, StatusSeverity.Info, actionLabel, action);
+        public void PostWarning(string message, string? actionLabel = null, Action? action = null)
+            => Post(message, StatusSeverity.Warning, actionLabel, action);
+        public void PostError(string message, string? actionLabel = null, Action? action = null)
+            => Post(message, StatusSeverity.Error, actionLabel, action);
+
     private void Show(string message, StatusSeverity severity = StatusSeverity.Info, string? actionLabel = null, Action? action = null)
         => NotificationRequested?.Invoke(this, new NotificationRequest(message, severity, actionLabel, action));
 

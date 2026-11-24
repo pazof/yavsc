@@ -84,9 +84,6 @@ public partial class UserProfilePageViewModel : ViewModelBase
     public partial string BankInfoSummary { get; set; } = "Aucune information bancaire";
 
     [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Prêt.";
-
-    [ObservableProperty]
     public partial bool EmailConfirmed { get; set; }
 
     [ObservableProperty]
@@ -177,7 +174,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
             await LoadUsageAsync();
             if (_api is null)
             {
-                StatusMessage = "Client API de profil indisponible.";
+                NotificationService.Instance.PostError("Client API de profil indisponible.");
                 return;
             }
             var me = await _api.CallAsync<Me>(HttpMethod.Get, new Uri(new Uri(_api.Settings.ApiUrl.TrimEnd('/') + "/", UriKind.Absolute), "account/me").ToString()).ConfigureAwait(true);
@@ -217,7 +214,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
                 ExternalLogins.Add(login);
             }
             IsProfileLoaded = true;
-            StatusMessage = "Profil chargé.";
+            NotificationService.Instance.PostInfo("Profil chargé.");
         }
         catch (Exception ex)
         {
@@ -244,7 +241,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
             BankAccounts.Clear();
             ExternalLogins.Clear();
             Calendars.Clear();
-            StatusMessage = $"Impossible de charger le profil : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible de charger le profil : {ex.Message}");
         }
         finally
         {
@@ -302,7 +299,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
     {
         if (_api is null)
         {
-            StatusMessage = "Client API de profil indisponible.";
+            NotificationService.Instance.PostError("Client API de profil indisponible.");
             return;
         }
 
@@ -313,12 +310,12 @@ public partial class UserProfilePageViewModel : ViewModelBase
 
             var endpoint = new Uri(new Uri(_api.Settings.ApiUrl.TrimEnd('/') + "/", UriKind.Absolute), "account/me").ToString();
             await _api.CallAsync(HttpMethod.Put, endpoint, payload).ConfigureAwait(true);
-            StatusMessage = "Profil enregistré.";
+            NotificationService.Instance.PostInfo("Profil enregistré.");
             await RefreshAsync().ConfigureAwait(true);
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Impossible d’enregistrer le profil : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible d’enregistrer le profil : {ex.Message}");
         }
         finally
         {
@@ -331,7 +328,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
     {
         if (_api is null)
         {
-            StatusMessage = "Client API de profil indisponible.";
+            NotificationService.Instance.PostError("Client API de profil indisponible.");
             return;
         }
 
@@ -347,7 +344,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
     {
         if (_api is null)
         {
-            StatusMessage = "Client API de profil indisponible.";
+            NotificationService.Instance.PostError("Client API de profil indisponible.");
             return;
         }
 
@@ -363,14 +360,14 @@ public partial class UserProfilePageViewModel : ViewModelBase
     {
         if (_api is null)
         {
-            StatusMessage = "Client API de profil indisponible.";
+            NotificationService.Instance.PostError("Client API de profil indisponible.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(NewPassword)
             || !string.Equals(NewPassword, ConfirmPassword, StringComparison.Ordinal))
         {
-            StatusMessage = "Le nouveau mot de passe et sa confirmation doivent être identiques.";
+            NotificationService.Instance.PostError("Le nouveau mot de passe et sa confirmation doivent être identiques.");
             return;
         }
 
@@ -388,11 +385,11 @@ public partial class UserProfilePageViewModel : ViewModelBase
             NewPassword = string.Empty;
             ConfirmPassword = string.Empty;
             HasPassword = true;
-            StatusMessage = "Mot de passe mis à jour.";
+            NotificationService.Instance.PostInfo("Mot de passe mis à jour.");
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Impossible de modifier le mot de passe : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible de modifier le mot de passe : {ex.Message}");
         }
         finally
         {
@@ -405,13 +402,13 @@ public partial class UserProfilePageViewModel : ViewModelBase
     {
         if (_api is null)
         {
-            StatusMessage = "Client API de profil indisponible.";
+            NotificationService.Instance.PostError("Client API de profil indisponible.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(BankIban) && string.IsNullOrWhiteSpace(BankBic))
         {
-            StatusMessage = "Renseignez un IBAN ou un BIC.";
+            NotificationService.Instance.PostError("Renseignez un IBAN ou un BIC.");
             return;
         }
 
@@ -438,7 +435,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Impossible d’ajouter le compte bancaire : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible d’ajouter le compte bancaire : {ex.Message}");
         }
         finally
         {
@@ -462,7 +459,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Impossible de supprimer le compte bancaire : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible de supprimer le compte bancaire : {ex.Message}");
         }
         finally
         {
@@ -487,7 +484,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Impossible de supprimer cette connexion externe : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible de supprimer cette connexion externe : {ex.Message}");
         }
         finally
         {
@@ -500,7 +497,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
     {
         if (_api is null)
         {
-            StatusMessage = "Client API de profil indisponible.";
+            NotificationService.Instance.PostError("Client API de profil indisponible.");
             return;
         }
 
@@ -508,11 +505,11 @@ public partial class UserProfilePageViewModel : ViewModelBase
         try
         {
             await _api.CallAsync<JsonElement>(HttpMethod.Post, BuildEndpoint("account/email/confirmation")).ConfigureAwait(true);
-            StatusMessage = "E-mail de confirmation envoyé.";
+            NotificationService.Instance.PostInfo("E-mail de confirmation envoyé.");
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Impossible d’envoyer l’e-mail de confirmation : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible d’envoyer l’e-mail de confirmation : {ex.Message}");
         }
         finally
         {
@@ -525,7 +522,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
     {
         if (_api is null)
         {
-            StatusMessage = "Client API de profil indisponible.";
+            NotificationService.Instance.PostError("Client API de profil indisponible.");
             return;
         }
 
@@ -541,13 +538,18 @@ public partial class UserProfilePageViewModel : ViewModelBase
                 Calendars.Add(calendar);
             }
 
-            StatusMessage = Calendars.Count == 0
-                ? "Aucun agenda Google dont vous êtes propriétaire n’est disponible."
-                : "Agendas Google chargés.";
+            if (Calendars.Count == 0)
+            {
+                NotificationService.Instance.PostInfo("Aucun agenda Google dont vous êtes propriétaire n’est disponible.");
+            }
+            else
+            {
+                NotificationService.Instance.PostInfo("Agendas Google chargés.");
+            }
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Impossible de charger les agendas Google : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible de charger les agendas Google : {ex.Message}");
         }
         finally
         {
@@ -575,13 +577,13 @@ public partial class UserProfilePageViewModel : ViewModelBase
     {
         if (_api is null)
         {
-            StatusMessage = "Client API de profil indisponible.";
+            NotificationService.Instance.PostError("Client API de profil indisponible.");
             return;
         }
 
         if (!string.Equals(UsernameConfirmation, CurrentUserName, StringComparison.Ordinal))
         {
-            StatusMessage = "Saisissez exactement votre nom d’utilisateur pour confirmer la suppression.";
+            NotificationService.Instance.PostError("Saisissez exactement votre nom d’utilisateur pour confirmer la suppression.");
             return;
         }
 
@@ -593,7 +595,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
                 UsernameConfirmation = UsernameConfirmation
             }).ConfigureAwait(true);
             UsernameConfirmation = string.Empty;
-            StatusMessage = "Compte supprimé.";
+            NotificationService.Instance.PostInfo("Compte supprimé.");
 
             if (_sessionStatus is not null)
             {
@@ -606,7 +608,7 @@ public partial class UserProfilePageViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Impossible de supprimer le compte : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible de supprimer le compte : {ex.Message}");
         }
         finally
         {
@@ -628,12 +630,12 @@ public partial class UserProfilePageViewModel : ViewModelBase
             var response = await _api!.CallAsync<System.Text.Json.JsonElement>(HttpMethod.Put, endpoint, request).ConfigureAwait(true);
             var enabled = response.GetProperty("enabled").GetBoolean();
             applyValue(enabled);
-            StatusMessage = $"Préférence mise à jour : {preferenceName}.";
+            NotificationService.Instance.PostInfo($"Préférence mise à jour : {preferenceName}.");
         }
         catch (Exception ex)
         {
             await RefreshAsync().ConfigureAwait(true);
-            StatusMessage = $"Impossible de mettre à jour {preferenceName} : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible de mettre à jour {preferenceName} : {ex.Message}");
         }
         finally
         {

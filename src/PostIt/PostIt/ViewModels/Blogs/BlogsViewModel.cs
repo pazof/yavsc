@@ -20,7 +20,7 @@ using PostIt.Interfaces;
 
 namespace PostIt.ViewModels;
 
-public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
+public partial class BlogsViewModel : ViewModelBase
 {
     /// <summary>Window/tab title. Cosmetic — bound by
     /// <c>MainPage.axaml</c> if at all. Not the post title.</summary>
@@ -62,7 +62,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
             }
             catch (Exception ex)
             {
-                StatusMessage = $"Error setting DraftArticleDocument: {ex.Message}";
+                NotificationService.Instance.PostError($"Error setting DraftArticleDocument: {ex.Message}");
                 // Handle any exceptions that might occur when setting the DraftArticleDocument
             }
             OnPropertyChanged(nameof(DraftArticle));
@@ -127,13 +127,6 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
     public Settings SettingsModel { get; }
 
     [ObservableProperty]
-    public partial string StatusMessage { get; set; }
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Pret.");
-
-
-    [ObservableProperty]
     public partial string SearchText { get; set; }
 
     [ObservableProperty]
@@ -168,7 +161,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
     {
         if (IsDraftModified)
         {
-            this.SetWarningStatus("Enregistrez vos modifications avant de créer un autre billet.");
+            NotificationService.Instance.PostWarning("Enregistrez vos modifications avant de créer un autre billet.");
             return;
         }
         SelectedPost = null;
@@ -201,16 +194,16 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
                 Settings.Authentication.Authority, ReaderAuthor);
             if (BlogResourceService.IsUserResource(uri, Settings.Authentication.Authority))
             {
-                this.SetInfoStatus("Détection du type de fichier...");
+                NotificationService.Instance.PostInfo("Détection du type de fichier...");
                 var mime = await _resources.GetMimeTypeAsync(uri);
                 if (mime.StartsWith("video/", StringComparison.OrdinalIgnoreCase)
                     && !OperatingSystem.IsBrowser() && !OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS())
                 {
                     await ((App)Application.Current!).PushPageAsync(new VideoPageViewModel(uri, mime));
-                    this.SetInfoStatus($"Vidéo : {mime}");
+                    NotificationService.Instance.PostInfo($"Vidéo : {mime}");
                     return;
                 }
-                this.SetInfoStatus($"Ouverture dans le navigateur ({mime}).");
+                NotificationService.Instance.PostInfo($"Ouverture dans le navigateur ({mime}).");
             }
             var topLevel = TopLevel.GetTopLevel(((App)Application.Current!).View!)
                 ?? throw new InvalidOperationException("La fenêtre de l'application est indisponible.");
@@ -219,7 +212,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Impossible d'ouvrir le lien : {ex.Message}");
+            NotificationService.Instance.PostError($"Impossible d'ouvrir le lien : {ex.Message}");
         }
         finally
         {
@@ -248,7 +241,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
                 Posts.Add(post);
             }
             ApplyFilter();
-            this.SetInfoStatus($"{Posts.Count} billet(s) chargé(s).");
+            NotificationService.Instance.PostInfo($"{Posts.Count} billet(s) chargé(s).");
         });
     }
 
@@ -262,7 +255,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
         // than to send a request the server will reject.
         if (string.IsNullOrWhiteSpace(DraftTitle))
         {
-            this.SetWarningStatus("Le titre est obligatoire.");
+            NotificationService.Instance.PostWarning("Le titre est obligatoire.");
             return;
         }
 
@@ -314,7 +307,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
 
                     created.Title = savedTitle;
                     created.Article = savedArticle;
-                    this.SetInfoStatus($"Billet {created.Id} créé.");
+                    NotificationService.Instance.PostInfo($"Billet {created.Id} créé.");
                     DraftAttachments.Clear();
                     MarkDraftSaved(savedTitle, savedArticle);
                 }
@@ -336,7 +329,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
                 await BlogClient!.UpdatePostAsync(SelectedPost.Id, update, attachments);
                 SelectedPost.Title = update.Title;
                 SelectedPost.Article = update.Article;
-                this.SetInfoStatus($"Billet {SelectedPost.Id} enregistré.");
+                NotificationService.Instance.PostInfo($"Billet {SelectedPost.Id} enregistré.");
                 DraftAttachments.Clear();
                 MarkDraftSaved(update.Title, update.Article);
             }
@@ -351,7 +344,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
     {
         if (SelectedPost is null || SelectedPost.Id == 0)
         {
-            this.SetWarningStatus("Sélectionnez un billet existant avant suppression.");
+            NotificationService.Instance.PostWarning("Sélectionnez un billet existant avant suppression.");
             return;
         }
 
@@ -366,7 +359,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
         await ExecuteAsync(async () =>
         {
             await BlogClient!.DeletePostAsync(SelectedPost.Id);
-            this.SetInfoStatus($"Billet {SelectedPost.Id} supprimé.");
+            NotificationService.Instance.PostInfo($"Billet {SelectedPost.Id} supprimé.");
             SelectedPost = null;
             await RefreshPostsAsync();
         });
@@ -391,7 +384,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
     {
         if (SelectedPost is null || SelectedPost.Id == 0)
         {
-            this.SetWarningStatus("Sélectionnez un billet existant pour changer sa publication.");
+            NotificationService.Instance.PostWarning("Sélectionnez un billet existant pour changer sa publication.");
             return;
         }
 
@@ -408,7 +401,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
             // locally flipped state until the round-trip
             // re-hydrates it.
             SelectedPost.IsPublished = publish;
-            this.SetInfoStatus(publish
+            NotificationService.Instance.PostInfo(publish
                 ? $"Billet {SelectedPost.Id} publié."
                 : $"Billet {SelectedPost.Id} remis en brouillon.");
         });
@@ -444,7 +437,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
     {
         if (SelectedPost is null)
         {
-            this.SetWarningStatus("Sélectionnez un billet existant avant de gérer l'ACL.");
+            NotificationService.Instance.PostWarning("Sélectionnez un billet existant avant de gérer l'ACL.");
             return;
         }
 
@@ -547,7 +540,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
         DraftAttachments.CollectionChanged += DraftAttachments_CollectionChanged;
         SelectedPost = null;
         IsBusy = false;
-        this.SetInfoStatus("Prêt.");
+        NotificationService.Instance.PostInfo("Prêt.");
         Settings = settings ?? new Settings();
         SearchText = Settings.SearchText;
         IsMarkdownViewerVisible = false;
@@ -656,7 +649,7 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or UriFormatException)
             {
-                this.SetErrorStatus($"Impossible de résoudre les ressources du billet : {ex.Message}");
+                NotificationService.Instance.PostError($"Impossible de résoudre les ressources du billet : {ex.Message}");
             }
         }
         ReaderBaseUrl = baseUrl;
@@ -759,12 +752,12 @@ public partial class BlogsViewModel : ViewModelBase, IActionStatusViewModel
         try
         {
             IsBusy = true;
-            this.SetInfoStatus("Traitement en cours...");
+            NotificationService.Instance.PostInfo("Traitement en cours...");
             await action();
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {

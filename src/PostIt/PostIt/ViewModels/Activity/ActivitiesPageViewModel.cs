@@ -9,12 +9,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PostIt.Helpers;
 using PostIt.Models;
+using PostIt.Services;
 using Yavsc.Abstract.Workflow;
 using Yavsc.Api.Client;
 
 namespace PostIt.ViewModels;
 
-public partial class ActivitiesPageViewModel : ViewModelBase, IActionStatusViewModel
+public partial class ActivitiesPageViewModel : ViewModelBase
 {
     private readonly ActivityApiClient _client;
     private readonly BillingApiClient _billingClient;
@@ -40,12 +41,6 @@ public partial class ActivitiesPageViewModel : ViewModelBase, IActionStatusViewM
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
-
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Choisissez une activité.";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Choisissez une activité.");
 
     public ActivityInfo? CurrentActivity => SelectedSpecialization ?? SelectedActivity;
     public string SelectedActivityLabel => SelectedActivity?.Name ?? "(aucune activité)";
@@ -90,11 +85,11 @@ public partial class ActivitiesPageViewModel : ViewModelBase, IActionStatusViewM
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            this.SetWarningStatus("Accès refusé pour les activités (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé pour les activités (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
     }
 
@@ -106,11 +101,11 @@ public partial class ActivitiesPageViewModel : ViewModelBase, IActionStatusViewM
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            this.SetWarningStatus("Accès refusé pour les activités (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé pour les activités (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
     }
 
@@ -127,7 +122,7 @@ public partial class ActivitiesPageViewModel : ViewModelBase, IActionStatusViewM
             await ShowActivityAsync(first);
             if (first is null)
             {
-                this.SetInfoStatus("Aucune activité disponible.");
+                NotificationService.Instance.PostInfo("Aucune activité disponible.");
             }
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -135,14 +130,14 @@ public partial class ActivitiesPageViewModel : ViewModelBase, IActionStatusViewM
             Activities = new ObservableCollection<ActivityInfo>();
             Specializations = new ObservableCollection<ActivityInfo>();
             Performers = new ObservableCollection<ActivityUserDisplayItem>();
-            this.SetWarningStatus("Accès refusé pour les activités (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé pour les activités (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
             Activities = new ObservableCollection<ActivityInfo>();
             Specializations = new ObservableCollection<ActivityInfo>();
             Performers = new ObservableCollection<ActivityUserDisplayItem>();
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {
@@ -234,19 +229,19 @@ public partial class ActivitiesPageViewModel : ViewModelBase, IActionStatusViewM
 
             Performers = new ObservableCollection<ActivityUserDisplayItem>(items);
             SelectedPerformer = null;
-            this.SetInfoStatus($"{activity.Name} · {Performers.Count} utilisateur(s)");
+            NotificationService.Instance.PostInfo($"{activity.Name} · {Performers.Count} utilisateur(s)");
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
             Performers = new ObservableCollection<ActivityUserDisplayItem>();
             SelectedPerformer = null;
-            this.SetWarningStatus("Accès refusé pour les activités (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé pour les activités (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
             Performers = new ObservableCollection<ActivityUserDisplayItem>();
             SelectedPerformer = null;
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {
@@ -263,7 +258,7 @@ public partial class ActivitiesPageViewModel : ViewModelBase, IActionStatusViewM
     {
         if (SelectedPerformer is null || CurrentActivity is null)
         {
-            this.SetWarningStatus("Sélectionnez un utilisateur et une activité avec formulaire.");
+            NotificationService.Instance.PostWarning("Sélectionnez un utilisateur et une activité avec formulaire.");
             return;
         }
 

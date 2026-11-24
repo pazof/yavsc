@@ -13,7 +13,7 @@
              <StackPanel Spacing="8" Margin="12">
                  <TextBlock Text="Capture d'écran" FontWeight="SemiBold" />
                  <TextBlock Text="Enregistrement en cours" IsVisible="{Binding IsRecording}" />
-                 <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+
                  <TextBox Text="{Binding ScreencastNName}"
                           PlaceholderText="Nom de la capture"
                           IsEnabled="{Binding CanConfigure}" />

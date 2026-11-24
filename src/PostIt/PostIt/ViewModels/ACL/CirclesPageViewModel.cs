@@ -21,7 +21,7 @@ namespace PostIt.ViewModels;
 /// <para>The view lists circles in <see cref="Circles"/>, supports
 /// create / edit via <see cref="DraftName"/>, and exposes
 /// per-item Delete and per-item edit commands. <see cref="IsBusy"/>
-/// drives a progress overlay during API calls; <see cref="StatusMessage"/>
+/// drives a progress overlay during API calls
 /// surfaces success / error feedback in the view footer.</para>
 ///
 /// <para>When the user selects a circle in the list,
@@ -34,7 +34,7 @@ namespace PostIt.ViewModels;
 /// <see cref="OnAddMemberConfirmedAsync"/>. The "remove"
 /// command is per-row and runs inline.</para>
 /// </summary>
-public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewModel
+public partial class CirclesPageViewModel : ViewModelBase
 {
     private readonly CircleApiClient _client;
 
@@ -62,12 +62,6 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Pret.";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Pret.");
-
     public CirclesPageViewModel(CircleApiClient client)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
@@ -88,8 +82,6 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
         if (value is not null)
         {
             // Fire-and-forget: load members in the background.
-            // Errors are routed to StatusMessage inside
-            // LoadMembersAsync.
             _ = LoadMembersAsync(value.Id);
         }
     }
@@ -102,11 +94,11 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
         {
             var list = await _client.GetMyCirclesAsync();
             Circles = new ObservableCollection<CircleDto>(list ?? new());
-            this.SetInfoStatus($"{Circles.Count} cercle(s)");
+            NotificationService.Instance.PostInfo($"{Circles.Count} cercle(s)");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {
@@ -151,11 +143,11 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
         {
             var list = await _client.GetMembersAsync(circleId);
             Members = new ObservableCollection<CircleMemberDto>(list ?? new());
-            this.SetInfoStatus($"{Members.Count} membre(s)");
+            NotificationService.Instance.PostInfo($"{Members.Count} membre(s)");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
             Members = new ObservableCollection<CircleMemberDto>();
         }
         finally
@@ -170,7 +162,7 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
         SelectedCircle = null;
         DraftName = string.Empty;
         DraftPublic = false;
-        this.SetInfoStatus("Nouveau cercle");
+        NotificationService.Instance.PostInfo("Nouveau cercle");
     }
 
     [RelayCommand]
@@ -180,7 +172,7 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
         SelectedCircle = circle;
         DraftName = circle.Name;
         DraftPublic = circle.Public;
-        this.SetInfoStatus($"Édition de « {circle.Name} »");
+        NotificationService.Instance.PostInfo($"Édition de « {circle.Name} »");
     }
 
     [RelayCommand]
@@ -188,7 +180,7 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
     {
         if (string.IsNullOrWhiteSpace(DraftName))
         {
-            this.SetWarningStatus("Le nom est obligatoire");
+            NotificationService.Instance.PostWarning("Le nom est obligatoire");
             return;
         }
 
@@ -202,22 +194,23 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
                     Name = DraftName.Trim(),
                     Public = DraftPublic,
                 });
-                this.SetStatus(
-                    created is null ? "Création échouée" : $"Cercle « {created.Name} » créé",
-                    created is null ? StatusSeverity.Warning : StatusSeverity.Info);
+                if (created is null)
+                    NotificationService.Instance.PostError("Création échouée");
+                else
+                    NotificationService.Instance.PostInfo($"Cercle « {created.Name} » créé");
             }
             else
             {
                 SelectedCircle.Name = DraftName.Trim();
                 SelectedCircle.Public = DraftPublic;
                 await _client.UpdateCircleAsync(SelectedCircle.Id, SelectedCircle);
-                this.SetInfoStatus($"Cercle « {SelectedCircle.Name} » mis à jour");
+                NotificationService.Instance.PostInfo($"Cercle « {SelectedCircle.Name} » mis à jour");
             }
             await RefreshAsync();
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {
@@ -233,7 +226,7 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
         try
         {
             await _client.DeleteCircleAsync(circle.Id);
-            this.SetInfoStatus($"Cercle « {circle.Name} » supprimé");
+            NotificationService.Instance.PostInfo($"Cercle « {circle.Name} » supprimé");
             // If the deleted circle was the selected one,
             // clear the selection so the Members view goes
             // empty too (the partial setter on
@@ -244,7 +237,7 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {
@@ -265,7 +258,7 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
         try
         {
             await _client.AddMemberAsync(SelectedCircle.Id, picked.Id);
-            this.SetInfoStatus($"« {picked.DisplayName} » ajouté au cercle");
+            NotificationService.Instance.PostInfo($"« {picked.DisplayName} » ajouté au cercle");
             await LoadMembersAsync(SelectedCircle.Id);
         }
         catch (Exception ex)
@@ -280,7 +273,7 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
             var msg = ex.Message.Contains("409") || ex.Message.Contains("Conflict")
                 ? "Déjà membre du cercle"
                 : $"Erreur: {ex.Message}";
-            this.SetStatus(msg, msg == "Déjà membre du cercle" ? StatusSeverity.Warning : StatusSeverity.Error);
+            NotificationService.Instance.Post(msg, msg == "Déjà membre du cercle" ? StatusSeverity.Warning : StatusSeverity.Error);
         }
         finally
         {
@@ -301,11 +294,11 @@ public partial class CirclesPageViewModel : ViewModelBase, IActionStatusViewMode
         {
             await _client.RemoveMemberAsync(SelectedCircle.Id, member.Id);
             Members.Remove(member);
-            this.SetInfoStatus($"« {member.UserName} » retiré du cercle");
+            NotificationService.Instance.PostInfo($"« {member.UserName} » retiré du cercle");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {

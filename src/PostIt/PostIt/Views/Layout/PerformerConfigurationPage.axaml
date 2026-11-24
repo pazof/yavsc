@@ -64,9 +64,6 @@
               Command="{Binding SaveCommand}"
               IsEnabled="{Binding !IsBusy}"/>
 
-      <TextBlock Text="{Binding StatusMessage}"
-                 Foreground="#4B5563"
-                 TextWrapping="Wrap"/>
     </StackPanel>
   </ScrollViewer>
 </ContentPage>

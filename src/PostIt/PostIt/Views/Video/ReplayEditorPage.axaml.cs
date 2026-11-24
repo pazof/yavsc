@@ -191,6 +191,9 @@ public partial class ReplayEditorPage : ContentPage
             await using var file = File.OpenRead(path);
             return new Bitmap(file);
         }
-        finally { File.Delete(path); }
+        finally 
+        { 
+            File.Delete(path);
+        }
     }
 }

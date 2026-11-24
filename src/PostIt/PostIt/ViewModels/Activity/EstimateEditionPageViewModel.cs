@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PostIt.Helpers;
 using PostIt.Models;
+using PostIt.Services;
 using Yavsc.Api.Client;
 
 namespace PostIt.ViewModels;
@@ -23,7 +24,7 @@ namespace PostIt.ViewModels;
 /// (<see cref="BillingQuerySummaryDto.Id"/>) est alors marquée comme
 /// validée par le prestataire.
 /// </summary>
-public partial class EstimateEditionPageViewModel : ViewModelBase, IActionStatusViewModel
+public partial class EstimateEditionPageViewModel : ViewModelBase
 {
     private readonly EstimateApiClient _estimateClient;
     private readonly UserFilesApiClient _fsClient;
@@ -64,12 +65,6 @@ public partial class EstimateEditionPageViewModel : ViewModelBase, IActionStatus
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SendCommand))]
     public partial bool HasSent { get; set; }
 
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Prêt.";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Prêt.");
-
     /// <summary>Identifiant du devis, renseigné après l'envoi.</summary>
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(AddAttachmentCommand))]
     public partial long? EstimateId { get; set; }
@@ -109,7 +104,7 @@ public partial class EstimateEditionPageViewModel : ViewModelBase, IActionStatus
         Lines.CollectionChanged += OnLinesCollectionChanged;
 
         AddLine();
-        this.SetInfoStatus("Complétez le devis puis envoyez-le. La demande associée sera validée.");
+        NotificationService.Instance.PostInfo("Complétez le devis puis envoyez-le. La demande associée sera validée.");
     }
 
     /// <summary>Constructeur pour le designer Avalonia.</summary>
@@ -147,7 +142,7 @@ public partial class EstimateEditionPageViewModel : ViewModelBase, IActionStatus
     {
         if (!TryValidate(out var validationMessage))
         {
-            this.SetWarningStatus(validationMessage);
+            NotificationService.Instance.PostWarning(validationMessage);
             return;
         }
 
@@ -160,17 +155,17 @@ public partial class EstimateEditionPageViewModel : ViewModelBase, IActionStatus
             HasSent = true;
             EstimateId = created.Id;
             OnPropertyChanged(nameof(SendLabel));
-            this.SetInfoStatus(
+            NotificationService.Instance.PostInfo(
                 $"Devis #{created.Id} envoyé ({created.Bill.Count} ligne(s)). La demande #{QueryId} est validée.");
             await LoadAttachmentsAsync().ConfigureAwait(true);
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            this.SetWarningStatus("Accès refusé à l'API devis (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé à l'API devis (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur lors de l'envoi du devis: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur lors de l'envoi du devis: {ex.Message}");
         }
         finally
         {
@@ -207,7 +202,7 @@ public partial class EstimateEditionPageViewModel : ViewModelBase, IActionStatus
         }
         catch (Exception ex)
         {
-            this.SetWarningStatus($"Impossible de charger les pièces jointes : {ex.Message}");
+            NotificationService.Instance.PostWarning($"Impossible de charger les pièces jointes : {ex.Message}");
         }
     }
 
@@ -236,11 +231,11 @@ public partial class EstimateEditionPageViewModel : ViewModelBase, IActionStatus
             {
                 await _estimateClient.AttachFileAsync(estimateId, fileId).ConfigureAwait(true);
                 await LoadAttachmentsAsync().ConfigureAwait(true);
-                this.SetInfoStatus("Pièce jointe ajoutée au devis.");
+                NotificationService.Instance.PostInfo("Pièce jointe ajoutée au devis.");
             }
             catch (Exception ex)
             {
-                this.SetErrorStatus($"Échec de l'attachement : {ex.Message}");
+                NotificationService.Instance.PostError($"Échec de l'attachement : {ex.Message}");
             }
         });
         await picker.InitializeAsync().ConfigureAwait(true);
@@ -256,11 +251,11 @@ public partial class EstimateEditionPageViewModel : ViewModelBase, IActionStatus
         {
             await _estimateClient.DetachFileAsync(EstimateId.Value, attachment.FileId).ConfigureAwait(true);
             Attachments.Remove(attachment);
-            this.SetInfoStatus("Pièce jointe détachée du devis.");
+            NotificationService.Instance.PostInfo("Pièce jointe détachée du devis.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Échec du détachement : {ex.Message}");
+            NotificationService.Instance.PostError($"Échec du détachement : {ex.Message}");
         }
         finally
         {
@@ -278,11 +273,11 @@ public partial class EstimateEditionPageViewModel : ViewModelBase, IActionStatus
             var bytes = await _fsClient.DownloadFileAsync(attachment.FileId).ConfigureAwait(true);
             var name = System.IO.Path.GetFileName(attachment.Path ?? "file");
             var saved = await FileSaveHelpers.SaveAsync(name, "bin", bytes).ConfigureAwait(true);
-            this.SetInfoStatus(saved ? "Fichier enregistré." : "Téléchargement annulé.");
+            NotificationService.Instance.PostInfo(saved ? "Fichier enregistré." : "Téléchargement annulé.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Échec du téléchargement : {ex.Message}");
+            NotificationService.Instance.PostError($"Échec du téléchargement : {ex.Message}");
         }
         finally
         {

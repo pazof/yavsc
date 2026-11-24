@@ -115,7 +115,6 @@ public class EstimateValidationPageViewModelTests
         await vm.ValidateAsync(); // no throw: returns before GoBack
 
         Assert.Null(api.LastMethod);
-        Assert.Contains("signer", vm.StatusMessage, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

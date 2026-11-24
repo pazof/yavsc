@@ -325,9 +325,6 @@
         </StackPanel>
       </Border>
 
-      <TextBlock Text="{Binding StatusMessage}"
-                 Foreground="#4B5563"
-                 TextWrapping="Wrap"/>
     </StackPanel>
   </ScrollViewer>
 </ContentPage>

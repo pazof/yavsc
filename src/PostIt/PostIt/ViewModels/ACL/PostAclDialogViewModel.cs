@@ -13,6 +13,7 @@ using Yavsc.Abstract.BlogSpot;
 using Yavsc.Abstract.Identity.Security;
 using System.Net.Http;
 using PostIt.Models;
+using PostIt.Services;
 
 namespace PostIt.ViewModels;
 
@@ -36,9 +37,9 @@ public sealed class PostAclEntry
 /// endpoint to the caller's uid and rejects ACL grants on posts
 /// the caller doesn't own. This VM does not re-validate that —
 /// any 403 / 404 will surface as an exception caught by the
-/// command and routed to <see cref="StatusMessage"/>.</para>
+/// command and routed to the notification service.</para>
 /// </summary>
-public partial class PostAclDialogViewModel : ViewModelBase, IActionStatusViewModel
+public partial class PostAclDialogViewModel : ViewModelBase
 {
     private readonly BlogAclApiClient _aclClient;
     private readonly CircleApiClient _circleClient;
@@ -60,12 +61,6 @@ public partial class PostAclDialogViewModel : ViewModelBase, IActionStatusViewMo
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
-
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Pret.";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Pret.");
 
     /// <summary>
     /// Idempotency gate for <see cref="LoadAsync"/>: the dialog
@@ -119,12 +114,12 @@ public partial class PostAclDialogViewModel : ViewModelBase, IActionStatusViewMo
             AclEntries = new ObservableCollection<PostAclEntry>(AclEntries.Select(a => ToAclEntry(a.CircleId)));
 
 
-            this.SetInfoStatus($"{AclEntries.Count} autorisation(s)");
+            NotificationService.Instance.PostInfo($"{AclEntries.Count} autorisation(s)");
             _loaded = true;
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {
@@ -137,7 +132,7 @@ public partial class PostAclDialogViewModel : ViewModelBase, IActionStatusViewMo
     {
         if (SelectedCircleToAdd is null)
         {
-            this.SetWarningStatus("Sélectionnez un cercle à ajouter");
+            NotificationService.Instance.PostWarning("Sélectionnez un cercle à ajouter");
             return;
         }
 
@@ -146,7 +141,7 @@ public partial class PostAclDialogViewModel : ViewModelBase, IActionStatusViewMo
         {
             if (AclEntries.Any(a => a.CircleId == SelectedCircleToAdd.Id))
             {
-                this.SetWarningStatus($"Cercle « {SelectedCircleToAdd.Name} » déjà autorisé");
+                NotificationService.Instance.PostWarning($"Cercle « {SelectedCircleToAdd.Name} » déjà autorisé");
                 return;
             }
 
@@ -158,11 +153,11 @@ public partial class PostAclDialogViewModel : ViewModelBase, IActionStatusViewMo
             if (created is not null)
             {
                 AclEntries.Add(ToAclEntry(created.CircleId));
-                this.SetInfoStatus($"Cercle « {SelectedCircleToAdd.Name} » autorisé");
+                NotificationService.Instance.PostInfo($"Cercle « {SelectedCircleToAdd.Name} » autorisé");
             }
             else
             {
-                this.SetWarningStatus("Autorisation refusée par le serveur");
+                NotificationService.Instance.PostWarning("Autorisation refusée par le serveur");
             }
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
@@ -170,11 +165,11 @@ public partial class PostAclDialogViewModel : ViewModelBase, IActionStatusViewMo
             // Conflict means the link already exists in backend. Resync
             // from the dedicated ACL API so the UI reflects server truth.
             await ReloadAclEntriesFromServerAsync();
-            this.SetWarningStatus($"Cercle « {SelectedCircleToAdd.Name} » déjà autorisé");
+            NotificationService.Instance.PostWarning($"Cercle « {SelectedCircleToAdd.Name} » déjà autorisé");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {
@@ -193,11 +188,11 @@ public partial class PostAclDialogViewModel : ViewModelBase, IActionStatusViewMo
             var existing = AclEntries.FirstOrDefault(e => e.CircleId == acl.CircleId);
             if (existing is not null)
                 AclEntries.Remove(existing);
-            this.SetInfoStatus("Autorisation révoquée");
+            NotificationService.Instance.PostInfo("Autorisation révoquée");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {

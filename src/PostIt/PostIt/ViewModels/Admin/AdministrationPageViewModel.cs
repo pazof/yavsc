@@ -50,9 +50,6 @@ public partial class AdministrationPageViewModel : ViewModelBase
     public bool HasPreviousUserPage => UserPage > 1;
 
     [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Chargement…";
-
-    [ObservableProperty]
     public partial UserInfo? SelectedUser { get; set; }
 
     public override bool CanNavigateNext { get => false; protected set { _ = value; } }
@@ -103,7 +100,7 @@ public partial class AdministrationPageViewModel : ViewModelBase
         catch (Exception error)
         {
             page?.Dispose();
-            StatusMessage = $"Remise de consommation indisponible : {error.Message}";
+            NotificationService.Instance.PostError($"Remise de consommation indisponible : {error.Message}");
         }
     }
 
@@ -138,12 +135,12 @@ public partial class AdministrationPageViewModel : ViewModelBase
         ClearAdministrationData();
         if (_session?.IsAdministrator != true)
         {
-            StatusMessage = "Le rôle Administrator est requis.";
+            NotificationService.Instance.PostWarning("Le rôle Administrator est requis.");
             return;
         }
         if (_api is null || _usageClient is null || UserSearchClient is null)
         {
-            StatusMessage = "Client API d’administration indisponible.";
+            NotificationService.Instance.PostError("Client API d’administration indisponible.");
             return;
         }
 
@@ -155,7 +152,7 @@ public partial class AdministrationPageViewModel : ViewModelBase
             if (!_session.IsAdministrator)
             {
                 ClearAdministrationData();
-                StatusMessage = "Le rôle Administrator est requis.";
+                NotificationService.Instance.PostWarning("Le rôle Administrator est requis.");
                 return;
             }
             foreach (var item in usage)
@@ -165,24 +162,25 @@ public partial class AdministrationPageViewModel : ViewModelBase
             OnPropertyChanged(nameof(SelectedUsage));
             if (_administrationClient is not null)
                 await LoadToolsAsync();
-            StatusMessage = Users.Count > 0
-                ? $"{Users.Count} utilisateur(s) affiché(s), page {UserPage}."
-                : "Aucun utilisateur trouvé.";
+            if (Users.Count > 0)
+                NotificationService.Instance.PostInfo($"{Users.Count} utilisateur(s) affiché(s), page {UserPage}.");
+            else
+                NotificationService.Instance.PostInfo("Aucun utilisateur trouvé.");
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
         {
             if (!_session.IsAdministrator)
             {
                 ClearAdministrationData();
-                StatusMessage = "Le rôle Administrator est requis.";
+                NotificationService.Instance.PostWarning("Le rôle Administrator est requis.");
             }
             else
-                StatusMessage = $"Quota insuffisant : les usages restent consultables. {ex.Message}";
+                NotificationService.Instance.PostWarning($"Quota insuffisant : les usages restent consultables. {ex.Message}");
         }
         catch (Exception ex)
         {
             ClearAdministrationData();
-            StatusMessage = $"Accès administration refusé ou indisponible : {ex.Message}";
+            NotificationService.Instance.PostError($"Accès administration refusé ou indisponible : {ex.Message}");
         }
         finally
         {
@@ -211,12 +209,12 @@ public partial class AdministrationPageViewModel : ViewModelBase
             Users.Clear();
             SelectedUser = null;
             HasNextUserPage = false;
-            StatusMessage = "Le rôle Administrator est requis.";
+            NotificationService.Instance.PostWarning("Le rôle Administrator est requis.");
             return;
         }
         if (UserSearchClient is null)
         {
-            StatusMessage = "Client API d’administration indisponible.";
+            NotificationService.Instance.PostError("Client API d’administration indisponible.");
             return;
         }
 
@@ -224,16 +222,17 @@ public partial class AdministrationPageViewModel : ViewModelBase
         try
         {
             await LoadUsersPageCoreAsync(page);
-            StatusMessage = Users.Count > 0
-                ? $"{Users.Count} utilisateur(s) affiché(s), page {UserPage}."
-                : "Aucun utilisateur trouvé.";
+            if (Users.Count > 0)
+                NotificationService.Instance.PostInfo($"{Users.Count} utilisateur(s) affiché(s), page {UserPage}.");
+            else
+                NotificationService.Instance.PostInfo("Aucun utilisateur trouvé.");
         }
         catch (Exception ex)
         {
             Users.Clear();
             SelectedUser = null;
             HasNextUserPage = false;
-            StatusMessage = $"Recherche d’utilisateurs indisponible : {ex.Message}";
+            NotificationService.Instance.PostError($"Recherche d’utilisateurs indisponible : {ex.Message}");
         }
         finally
         {
@@ -254,7 +253,7 @@ public partial class AdministrationPageViewModel : ViewModelBase
             Users.Clear();
             SelectedUser = null;
             HasNextUserPage = false;
-            StatusMessage = "Le rôle Administrator est requis.";
+            NotificationService.Instance.PostWarning("Le rôle Administrator est requis.");
             return;
         }
 

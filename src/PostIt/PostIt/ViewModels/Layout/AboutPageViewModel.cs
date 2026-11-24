@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PostIt.Services;
 
 namespace PostIt.ViewModels;
 
@@ -32,8 +33,6 @@ public partial class AboutPageViewModel : ViewModelBase
     public Uri SubscriptionsUri => new(new Uri(
         (_settings?.Authentication.Authority ?? AuthenticationSettings.DefaultAuthority).TrimEnd('/') + "/"), "ResourceSubscription");
 
-    [ObservableProperty]
-    public partial string? StatusMessage { get; set; }
 
     public string Description { get; } =
         "PostIt est le client de la plateforme Yavsc : blog, devis, " +
@@ -68,12 +67,11 @@ public partial class AboutPageViewModel : ViewModelBase
 
     private async Task OpenUrlAsync(string url)
     {
-        StatusMessage = null;
         var app = (App)App.Current!;
         var topLevel = TopLevel.GetTopLevel(app.View);
         if (topLevel is null || !await topLevel.Launcher.LaunchUriAsync(new Uri(url)).ConfigureAwait(true))
         {
-            StatusMessage = "Impossible d'ouvrir le navigateur : " + url;
+            NotificationService.Instance.PostError("Impossible d'ouvrir le navigateur : " + url);
         }
     }
 

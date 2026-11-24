@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PostIt.Services;
 using Yavsc.Abstract.Administration;
 using Yavsc.Api.Client;
 
@@ -81,7 +82,7 @@ public partial class AdministrationPageViewModel
     {
         if (IsBusy)
         {
-            StatusMessage = "Une opération d’administration est déjà en cours.";
+            NotificationService.Instance.PostError("Une opération d’administration est déjà en cours.");
             return;
         }
         IsBusy = true;
@@ -91,13 +92,13 @@ public partial class AdministrationPageViewModel
             var client = RequireAccess();
             await operation(client);
             RequireAccess();
-            StatusMessage = "Opération effectuée.";
+            NotificationService.Instance.PostInfo("Opération effectuée.");
         }
         catch (Exception ex)
         {
             if (_session?.IsAdministrator != true)
                 ClearAdministrationData();
-            StatusMessage = $"Administration : {ex.Message}";
+            NotificationService.Instance.PostError($"Administration : {ex.Message}");
         }
         finally
         {
@@ -125,7 +126,7 @@ public partial class AdministrationPageViewModel
                 cancelText: "Annuler");
             if (!confirmed)
             {
-                StatusMessage = "Cochez la confirmation avant cette opération destructive.";
+                NotificationService.Instance.PostError("Cochez la confirmation avant cette opération destructive.");
                 return;
             }
             ConfirmDestructiveAction = true;

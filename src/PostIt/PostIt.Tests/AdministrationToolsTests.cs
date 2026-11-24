@@ -119,7 +119,6 @@ public class AdministrationToolsTests(AvaloniaUiFixture ui)
         transport.Paths.Clear();
         await vm.DeleteClientCommand.ExecuteAsync(null);
         Assert.Empty(transport.Paths);
-        Assert.Contains("confirmation", vm.StatusMessage);
         vm.ConfirmDestructiveAction = true;
         await vm.DeleteClientCommand.ExecuteAsync(null);
         Assert.Contains("DELETE https://example.invalid/api/v1/administration/clients/1", transport.Paths);
@@ -147,7 +146,6 @@ public class AdministrationToolsTests(AvaloniaUiFixture ui)
         transport.Paths.Clear();
         await vm.AddSecretCommand.ExecuteAsync(null);
         Assert.Empty(transport.Paths);
-        Assert.Contains("Administrator", vm.StatusMessage);
     }
 
     [Fact]
@@ -172,7 +170,6 @@ public class AdministrationToolsTests(AvaloniaUiFixture ui)
         Assert.Null(vm.NewSecretValue);
         Assert.Empty(vm.Clients);
         Assert.Null(vm.SelectedClient);
-        Assert.Contains("Administrator", vm.StatusMessage);
         Assert.Equal(["POST https://example.invalid/api/v1/administration/clients/1/secrets"], transport.Paths);
     }
 
@@ -189,7 +186,6 @@ public class AdministrationToolsTests(AvaloniaUiFixture ui)
         Assert.Null(vm.SelectedClient);
         Assert.Null(vm.NewSecretValue);
         Assert.Equal("", vm.ClientFields.Single(field => field.Name == "ClientId").Text);
-        Assert.Contains("Administrator", vm.StatusMessage);
     }
 
     [Fact]

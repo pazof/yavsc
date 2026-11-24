@@ -10,7 +10,7 @@ namespace PostIt.Services;
 /// custom scheme callback to a fresh PostIt process).
 ///
 /// The set is deliberately small: each value is a milestone an
-/// operator can grep for in logs / StatusMessage, not a heartbeat.
+/// operator can grep for in logs, not a heartbeat.
 /// </summary>
 public enum OIDCLoginPhase
 {
@@ -37,6 +37,6 @@ public enum OIDCLoginPhase
     /// <summary>Login succeeded; tokens are on disk and in memory.</summary>
     Success,
 
-    /// <summary>Login failed; check <c>StatusMessage</c> for details.</summary>
+    /// <summary>Login failed.</summary>
     Error,
 }

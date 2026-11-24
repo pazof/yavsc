@@ -124,8 +124,6 @@ public class PostItViewModelTests(AvaloniaUiFixture ui)
         Assert.NotNull(vm.SelectedPost);
         Assert.Equal("Contenu lisible.", vm.ReaderArticle);
         Assert.Null(vm.ReaderBaseUrl);
-        Assert.Equal(StatusSeverity.Info, vm.ActionStatus.Severity);
-        Assert.Equal("Billet 42 créé.", vm.StatusMessage);
     }
 
     [Fact]

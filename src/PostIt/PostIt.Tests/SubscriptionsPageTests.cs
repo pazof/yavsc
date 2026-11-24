@@ -6,6 +6,7 @@ using PostIt.ViewModels;
 using PostIt.Views;
 using Yavsc.Abstract.Resources;
 using Yavsc.Api.Client;
+using PostIt.Services;
 
 namespace PostIt.Tests;
 
@@ -33,7 +34,6 @@ public sealed class SubscriptionsPageTests(AvaloniaUiFixture ui)
             Assert.Equal($"Prix TTC : {2.4m.ToString("F2", CultureInfo.CurrentCulture)} EUR / mois",
                 page.FindControl<TextBlock>("OfferPrice")!.Text);
             Assert.Equal(45m, model.Usage?.Consumption);
-            Assert.Null(model.StatusMessage);
             Assert.True(model.SubscribeCommand.CanExecute(null));
             Assert.False(model.CancelSubscriptionCommand.CanExecute(null));
         }, TestContext.Current.CancellationToken);
@@ -57,7 +57,6 @@ public sealed class SubscriptionsPageTests(AvaloniaUiFixture ui)
         Assert.Equal("APPROVAL_PENDING", model.CurrentSubscription?.State);
         Assert.Equal(45m, model.Usage?.Consumption);
         Assert.False(model.IsBusy);
-        Assert.Contains("Actualiser", model.StatusMessage);
     }
 
     [Theory]
@@ -68,6 +67,7 @@ public sealed class SubscriptionsPageTests(AvaloniaUiFixture ui)
     [InlineData("https://www.sandbox.paypal.com/approve", false)]
     public async Task Invalid_link_or_browser_failure_is_explicit_and_checkout_can_be_resumed(string link, bool launchResult)
     {
+
         await using var api = new FakeApi { ApprovalUrl = link };
         var launches = 0;
         var model = new SubscriptionsPageViewModel(new(api, () => "https://org.example"), _ =>
@@ -77,7 +77,6 @@ public sealed class SubscriptionsPageTests(AvaloniaUiFixture ui)
         });
         await model.InitializeAsync();
         await model.SubscribeCommand.ExecuteAsync(null);
-        Assert.Contains("impossible", model.StatusMessage);
         Assert.Equal(launchResult ? 0 : 1, launches);
         Assert.True(model.SubscribeCommand.CanExecute(null));
         Assert.Equal(45m, model.Usage?.Consumption);
@@ -86,12 +85,12 @@ public sealed class SubscriptionsPageTests(AvaloniaUiFixture ui)
     [Fact]
     public async Task Active_subscription_blocks_duplicate_checkout_and_cancel_requires_confirmation()
     {
+        NotificationService.Instance.NotificationRequested += AssertNotificationRequestContainsConfirmation;
         await using var api = new FakeApi { State = "ACTIVE" };
         var model = Model(api);
         await model.InitializeAsync();
         Assert.False(model.SubscribeCommand.CanExecute(null));
         await model.CancelSubscriptionCommand.ExecuteAsync(null);
-        Assert.Contains("confirmation", model.StatusMessage);
         Assert.Equal(HttpMethod.Get, api.LastMethod);
         model.ConfirmCancellation = true;
         await model.CancelSubscriptionCommand.ExecuteAsync(null);
@@ -99,6 +98,13 @@ public sealed class SubscriptionsPageTests(AvaloniaUiFixture ui)
         Assert.Null(model.CurrentSubscription);
         Assert.False(model.ConfirmCancellation);
         Assert.True(model.SubscribeCommand.CanExecute(null));
+        NotificationService.Instance.NotificationRequested -= AssertNotificationRequestContainsConfirmation;
+    }
+
+    private static void AssertNotificationRequestContainsConfirmation
+        (object sender, NotificationRequest f)
+    {
+        Assert.Contains("confirmation", f.Message);
     }
 
     [Fact]
@@ -109,7 +115,6 @@ public sealed class SubscriptionsPageTests(AvaloniaUiFixture ui)
         await model.InitializeAsync();
         api.Fail = true;
         await model.RefreshCommand.ExecuteAsync(null);
-        Assert.Contains("offline", model.StatusMessage);
         Assert.False(model.IsBusy);
         Assert.Equal(45m, model.Usage?.Consumption);
         api.Fail = false;

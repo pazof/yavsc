@@ -70,9 +70,6 @@ public partial class PerformerConfigurationPageViewModel : ViewModelBase
     [ObservableProperty]
     public partial ObservableCollection<ActivitySelectionOption> AvailableActivities { get; set; } = new();
 
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Prêt.";
-
     public override bool CanNavigateNext { get => false; protected set { _ = value; } }
     public override bool CanNavigatePrevious { get => true; protected set { _ = value; } }
 
@@ -91,7 +88,7 @@ public partial class PerformerConfigurationPageViewModel : ViewModelBase
     {
         if (_api is null || _activityClient is null)
         {
-            StatusMessage = "Client API de configuration indisponible.";
+            NotificationService.Instance.PostError("Client API de configuration indisponible.");
             return;
         }
 
@@ -127,11 +124,11 @@ public partial class PerformerConfigurationPageViewModel : ViewModelBase
                 AvailableActivities.Add(option);
             }
 
-            StatusMessage = "Profil performer chargé.";
+            NotificationService.Instance.PostInfo("Profil performer chargé.");
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Impossible de charger la configuration performer : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible de charger la configuration performer : {ex.Message}");
         }
         finally
         {
@@ -166,7 +163,7 @@ public partial class PerformerConfigurationPageViewModel : ViewModelBase
     {
         if (_api is null)
         {
-            StatusMessage = "Client API de configuration indisponible.";
+            NotificationService.Instance.PostError("Client API de configuration indisponible.");
             return;
         }
 
@@ -177,11 +174,18 @@ public partial class PerformerConfigurationPageViewModel : ViewModelBase
 
             var endpoint = new Uri(new Uri(_api.Settings.ApiUrl.TrimEnd('/') + "/", UriKind.Absolute), "account/performer-profile").ToString();
             var response = await _api.CallAsync<PerformerProfileSettings>(HttpMethod.Put, endpoint, dto).ConfigureAwait(true);
-            StatusMessage = response is not null ? "Configuration performer enregistrée." : "Configuration performer enregistrée.";
+            if (response is not null)
+            {
+                NotificationService.Instance.PostInfo("Configuration performer enregistrée.");
+            }
+            else
+            {
+                NotificationService.Instance.PostError("Impossible d’enregistrer la configuration performer.");
+            }
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Impossible d’enregistrer la configuration performer : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible d’enregistrer la configuration performer : {ex.Message}");
         }
         finally
         {

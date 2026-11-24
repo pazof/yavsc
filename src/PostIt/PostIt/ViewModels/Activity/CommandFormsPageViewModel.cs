@@ -7,12 +7,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PostIt.Helpers;
 using PostIt.Models;
+using PostIt.Services;
 using Yavsc.Abstract.Workflow;
 using Yavsc.Api.Client;
 
 namespace PostIt.ViewModels;
 
-public partial class CommandFormsPageViewModel : ViewModelBase, IActionStatusViewModel
+public partial class CommandFormsPageViewModel : ViewModelBase
 {
     private readonly BillingApiClient _billingClient;
 
@@ -24,12 +25,6 @@ public partial class CommandFormsPageViewModel : ViewModelBase, IActionStatusVie
 
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenSelectedFormCommand)), NotifyCanExecuteChangedFor(nameof(OpenQueriesCommand)), NotifyCanExecuteChangedFor(nameof(OpenOngoingQueriesCommand))]
     public partial CommandFormSummary? SelectedForm { get; set; }
-
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Pret.";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Pret.");
 
     public string Title => $"Formulaires pour {Performer.UserName}";
     public string ContextLabel => $"{Activity.Name} · {Forms.Count} formulaire(s)";
@@ -59,7 +54,7 @@ public partial class CommandFormsPageViewModel : ViewModelBase, IActionStatusVie
             .OrderBy(f => f.Title)
             .ThenBy(f => f.ActionName));
         SelectedForm = Forms.FirstOrDefault();
-        this.SetStatus(
+        NotificationService.Instance.Post(
             Forms.Count == 0
                 ? "Aucun formulaire n'est disponible pour cette activité."
                 : "Choisissez le formulaire à utiliser.",
@@ -77,7 +72,7 @@ public partial class CommandFormsPageViewModel : ViewModelBase, IActionStatusVie
     {
         if (SelectedForm is null)
         {
-            this.SetWarningStatus("Sélectionnez un formulaire.");
+            NotificationService.Instance.PostWarning("Sélectionnez un formulaire.");
             return;
         }
 
@@ -98,7 +93,7 @@ public partial class CommandFormsPageViewModel : ViewModelBase, IActionStatusVie
     {
         if (SelectedForm is null)
         {
-            this.SetWarningStatus("Sélectionnez un formulaire.");
+            NotificationService.Instance.PostWarning("Sélectionnez un formulaire.");
             return;
         }
 
@@ -118,7 +113,7 @@ public partial class CommandFormsPageViewModel : ViewModelBase, IActionStatusVie
     {
         if (SelectedForm is null)
         {
-            this.SetWarningStatus("Sélectionnez un formulaire.");
+            NotificationService.Instance.PostWarning("Sélectionnez un formulaire.");
             return;
         }
 

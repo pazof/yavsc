@@ -1019,7 +1019,6 @@ IHtmlLocalizerFactory htmlLocalizerFactory,
             var result = await _signInManager.TwoFactorSignInAsync(model.Provider, model.Code, model.RememberMe, model.RememberMe);
             if (result.Succeeded)
             {
-                ViewBag.StatusMessage = "Your code was verified";
                 _logger.LogInformation($"Signed in. returning to {model.ReturnUrl}");
                 if (model.ReturnUrl != null)
                     return Redirect(model.ReturnUrl);

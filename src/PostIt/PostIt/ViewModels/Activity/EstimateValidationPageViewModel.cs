@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using PostIt.Controls;
 using PostIt.Helpers;
 using PostIt.Models;
+using PostIt.Services;
 using Yavsc.Api.Client;
 using Yavsc.Models.Billing;
 
@@ -31,7 +32,7 @@ namespace PostIt.ViewModels;
 /// estimate's <see cref="EstimateDto.CommandType"/> and the query id is
 /// its <see cref="EstimateDto.CommandId"/>.</para>
 /// </summary>
-public partial class EstimateValidationPageViewModel : ViewModelBase, IActionStatusViewModel
+public partial class EstimateValidationPageViewModel : ViewModelBase
 {
     private readonly EstimateDto _estimate;
     private readonly EstimateListPerspective _perspective;
@@ -91,12 +92,6 @@ public partial class EstimateValidationPageViewModel : ViewModelBase, IActionSta
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
-
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Prêt.";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Prêt.");
 
     /// <summary>Stroke/point counts for the writable pad.</summary>
     [ObservableProperty]
@@ -241,13 +236,13 @@ public partial class EstimateValidationPageViewModel : ViewModelBase, IActionSta
     {
         if (_estimate.CommandId is not long queryId)
         {
-            this.SetWarningStatus("Ce devis n'est pas lié à une demande et ne peut être validé.");
+            NotificationService.Instance.PostWarning("Ce devis n'est pas lié à une demande et ne peut être validé.");
             return;
         }
         var pad = WritablePad;
         if (pad is null || pad.Snapshot().IsEmpty)
         {
-            this.SetWarningStatus("Veuillez signer avant de valider.");
+            NotificationService.Instance.PostWarning("Veuillez signer avant de valider.");
             return;
         }
 
@@ -269,20 +264,20 @@ public partial class EstimateValidationPageViewModel : ViewModelBase, IActionSta
             await _frontClient.AcceptQueryAsync(_estimate.CommandType, queryId, body)
                 .ConfigureAwait(true);
 
-            this.SetInfoStatus("Devis validé.");
+            NotificationService.Instance.PostInfo("Devis validé.");
             await GoBackAsync().ConfigureAwait(true);
         }
         catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Forbidden)
         {
-            this.SetWarningStatus("Vous n'êtes pas partie à ce devis.");
+            NotificationService.Instance.PostWarning("Vous n'êtes pas partie à ce devis.");
         }
         catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.BadRequest)
         {
-            this.SetWarningStatus($"Validation refusée: {ex.Message}");
+            NotificationService.Instance.PostWarning($"Validation refusée: {ex.Message}");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {
@@ -295,7 +290,7 @@ public partial class EstimateValidationPageViewModel : ViewModelBase, IActionSta
     {
         if (_estimate.CommandId is not long queryId)
         {
-            this.SetWarningStatus("Ce devis n'est pas lié à une demande et ne peut être refusé.");
+            NotificationService.Instance.PostWarning("Ce devis n'est pas lié à une demande et ne peut être refusé.");
             return;
         }
 
@@ -305,16 +300,16 @@ public partial class EstimateValidationPageViewModel : ViewModelBase, IActionSta
             await _frontClient.RejectQueryAsync(_estimate.CommandType, queryId)
                 .ConfigureAwait(true);
 
-            this.SetInfoStatus("Devis refusé.");
+            NotificationService.Instance.PostInfo("Devis refusé.");
             await GoBackAsync().ConfigureAwait(true);
         }
         catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Forbidden)
         {
-            this.SetWarningStatus("Vous n'êtes pas partie à ce devis.");
+            NotificationService.Instance.PostWarning("Vous n'êtes pas partie à ce devis.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {
@@ -361,7 +356,7 @@ public partial class EstimateValidationPageViewModel : ViewModelBase, IActionSta
     {
         if (_estimate.CommandId is not long)
         {
-            this.SetWarningStatus("Ce devis n'est pas lié à une demande.");
+            NotificationService.Instance.PostWarning("Ce devis n'est pas lié à une demande.");
             return;
         }
 
@@ -370,13 +365,13 @@ public partial class EstimateValidationPageViewModel : ViewModelBase, IActionSta
         {
             var bytes = await fetch().ConfigureAwait(true);
             var saved = await FileSaveHelpers.SaveAsync(fileName, ext, bytes).ConfigureAwait(true);
-            this.SetInfoStatus(saved
+            NotificationService.Instance.PostInfo(saved
                 ? $"Fichier .{ext} enregistré."
                 : "Téléchargement annulé.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Échec du téléchargement: {ex.Message}");
+            NotificationService.Instance.PostError($"Échec du téléchargement: {ex.Message}");
         }
         finally
         {

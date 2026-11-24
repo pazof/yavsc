@@ -80,7 +80,6 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
         vm.DraftTitle = "Nouveau brouillon";
         vm.NewPostCommand.Execute(null);
         Assert.Equal("Nouveau brouillon", vm.DraftTitle);
-        Assert.Equal(StatusSeverity.Warning, vm.ActionStatus.Severity);
     }
 
     [Theory]
@@ -433,6 +432,5 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
         vm.SelectedPost = Post();
         await vm.OpenResourceCommand.ExecuteAsync("absent.mp4");
         Assert.False(vm.IsBusy);
-        Assert.Equal(StatusSeverity.Error, vm.ActionStatus.Severity);
     }
 }

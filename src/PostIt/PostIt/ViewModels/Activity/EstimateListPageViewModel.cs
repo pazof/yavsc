@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PostIt.Helpers;
 using PostIt.Models;
+using PostIt.Services;
 using Yavsc.Api.Client;
 
 namespace PostIt.ViewModels;
@@ -31,7 +32,7 @@ public enum EstimateListPerspective
 /// Liste des devis en cours servie par <c>GET api/v1/estimate/asclient</c>
 /// ou <c>GET api/v1/estimate/asprovider</c> selon la perspective choisie.
 /// </summary>
-public partial class EstimateListPageViewModel : ViewModelBase, IActionStatusViewModel
+public partial class EstimateListPageViewModel : ViewModelBase
 {
     private readonly EstimateApiClient _estimateClient;
     private readonly FrontOfficeApiClient _frontClient;
@@ -67,12 +68,6 @@ public partial class EstimateListPageViewModel : ViewModelBase, IActionStatusVie
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
-
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Chargement des devis...";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Chargement des devis...");
 
     public override bool CanNavigateNext
     {
@@ -114,7 +109,7 @@ public partial class EstimateListPageViewModel : ViewModelBase, IActionStatusVie
                 .ToList();
 
             ApplyFilter();
-            this.SetInfoStatus(_allEstimates.Count == 0
+            NotificationService.Instance.PostInfo(_allEstimates.Count == 0
                 ? "Aucun devis en cours."
                 : $"{_allEstimates.Count} devis en cours chargé(s).");
         }
@@ -122,13 +117,13 @@ public partial class EstimateListPageViewModel : ViewModelBase, IActionStatusVie
         {
             _allEstimates = new List<EstimateDto>();
             Estimates = new ObservableCollection<EstimateDto>();
-            this.SetWarningStatus("Accès refusé (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
             _allEstimates = new List<EstimateDto>();
             Estimates = new ObservableCollection<EstimateDto>();
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {

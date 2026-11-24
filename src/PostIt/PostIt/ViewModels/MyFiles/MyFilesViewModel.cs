@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PostIt.Helpers;
 using PostIt.Models;
+using PostIt.Services;
 using Yavsc.Api.Client;
 
 namespace PostIt.ViewModels;
@@ -21,7 +22,7 @@ namespace PostIt.ViewModels;
 /// <see cref="_onFilePicked"/> avec l'identifiant <see cref="FileEntryDto.Id"/>
 /// puis revient à la page précédente.
 /// </summary>
-public partial class MyFilesViewModel : ViewModelBase, IActionStatusViewModel
+public partial class MyFilesViewModel : ViewModelBase
 {
     private readonly UserFilesApiClient _fs;
     private readonly Action<long>? _onFilePicked;
@@ -49,12 +50,6 @@ public partial class MyFilesViewModel : ViewModelBase, IActionStatusViewModel
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
-
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Prêt.";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Prêt.");
 
     public override bool CanNavigateNext { get => false; protected set { _ = value; } }
     public override bool CanNavigatePrevious { get => true; protected set { _ = value; } }
@@ -86,11 +81,11 @@ public partial class MyFilesViewModel : ViewModelBase, IActionStatusViewModel
                 foreach (var f in dir.Files) Files.Add(f);
             if (dir?.SubDirectories is not null)
                 foreach (var d in dir.SubDirectories) SubDirectories.Add(d);
-            this.SetInfoStatus($"{Files.Count} fichier(s), {SubDirectories.Count} dossier(s).");
+            NotificationService.Instance.PostInfo($"{Files.Count} fichier(s), {SubDirectories.Count} dossier(s).");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur de listage : {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur de listage : {ex.Message}");
         }
         finally
         {
@@ -126,12 +121,12 @@ public partial class MyFilesViewModel : ViewModelBase, IActionStatusViewModel
         try
         {
             var received = await _fs.UploadAsync(CurrentPath, uploads).ConfigureAwait(true);
-            this.SetInfoStatus($"{received.Count} fichier(s) téléversé(s).");
+            NotificationService.Instance.PostInfo($"{received.Count} fichier(s) téléversé(s).");
             await RefreshAsync().ConfigureAwait(true);
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Échec du téléversement : {ex.Message}");
+            NotificationService.Instance.PostError($"Échec du téléversement : {ex.Message}");
         }
         finally
         {
@@ -147,12 +142,12 @@ public partial class MyFilesViewModel : ViewModelBase, IActionStatusViewModel
         try
         {
             await _fs.DeleteAsync(CombinePath(CurrentPath, file.Name ?? string.Empty)).ConfigureAwait(true);
-            this.SetInfoStatus($"Fichier supprimé.");
+            NotificationService.Instance.PostInfo($"Fichier supprimé.");
             await RefreshAsync().ConfigureAwait(true);
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Échec de la suppression : {ex.Message}");
+            NotificationService.Instance.PostError($"Échec de la suppression : {ex.Message}");
         }
         finally
         {
@@ -169,11 +164,11 @@ public partial class MyFilesViewModel : ViewModelBase, IActionStatusViewModel
         {
             var bytes = await _fs.DownloadFileAsync(file.Id.Value).ConfigureAwait(true);
             var saved = await FileSaveHelpers.SaveAsync(file.Name ?? "file", "bin", bytes).ConfigureAwait(true);
-            this.SetInfoStatus(saved ? "Fichier enregistré." : "Téléchargement annulé.");
+            NotificationService.Instance.PostInfo(saved ? "Fichier enregistré." : "Téléchargement annulé.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Échec du téléchargement : {ex.Message}");
+            NotificationService.Instance.PostError($"Échec du téléchargement : {ex.Message}");
         }
         finally
         {
@@ -186,7 +181,7 @@ public partial class MyFilesViewModel : ViewModelBase, IActionStatusViewModel
     {
         if (file is null || file.Id is null)
         {
-            this.SetWarningStatus("Ce fichier n'est pas référencé (aucun id). Téléversez-le d'abord.");
+            NotificationService.Instance.PostWarning("Ce fichier n'est pas référencé (aucun id). Téléversez-le d'abord.");
             return;
         }
 

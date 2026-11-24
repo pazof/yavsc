@@ -10,7 +10,6 @@
       <TextBlock Text="Effacer des points de consommation" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"/>
       <TextBlock Text="Réservé aux administrateurs. Seuls les comptes dont la limite est atteinte peuvent bénéficier d’une remise. Les compteurs API, CPU, transfert et stockage sont conservés. Aucun crédit futur ni espace disque supplémentaire n’est accordé."
                  TextWrapping="Wrap"/>
-      <TextBlock x:Name="ReliefStatus" Text="{Binding StatusMessage}" TextWrapping="Wrap"/>
       <ProgressBar IsVisible="{Binding IsBusy}" IsIndeterminate="True" Height="4"/>
       <StackPanel Spacing="12" IsVisible="{Binding IsAdministrator}">
         <Button Content="Actualiser les consommations" Command="{Binding RefreshCommand}"/>

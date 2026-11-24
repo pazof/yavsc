@@ -29,7 +29,7 @@ namespace PostIt.ViewModels;
 /// <c>CirclesPage</c> then calls
 /// <see cref="CircleApiClient.AddMemberAsync"/>.</para>
 /// </summary>
-public partial class AddCircleMemberDialogViewModel : ViewModelBase, IActionStatusViewModel
+public partial class AddCircleMemberDialogViewModel : ViewModelBase
 {
     private readonly IUserDirectory _directory;
 
@@ -44,12 +44,6 @@ public partial class AddCircleMemberDialogViewModel : ViewModelBase, IActionStat
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
-
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Pret.";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Pret.");
 
     /// <summary>
     /// Raised when the user confirms a selection. The hosting
@@ -82,7 +76,7 @@ public partial class AddCircleMemberDialogViewModel : ViewModelBase, IActionStat
         if (string.IsNullOrWhiteSpace(SearchQuery))
         {
             Results.Clear();
-            this.SetWarningStatus("Tapez un nom ou un email");
+            NotificationService.Instance.PostWarning("Tapez un nom ou un email");
             return;
         }
 
@@ -91,11 +85,11 @@ public partial class AddCircleMemberDialogViewModel : ViewModelBase, IActionStat
         {
             var hits = await _directory.SearchAsync(SearchQuery, CancellationToken.None).ConfigureAwait(true);
             Results = new ObservableCollection<UserSummary>(hits ?? Array.Empty<UserSummary>());
-            this.SetInfoStatus($"{Results.Count} résultat(s)");
+            NotificationService.Instance.PostInfo($"{Results.Count} résultat(s)");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {
@@ -113,7 +107,7 @@ public partial class AddCircleMemberDialogViewModel : ViewModelBase, IActionStat
     {
         if (Selected is null)
         {
-            this.SetWarningStatus("Sélectionnez un utilisateur");
+            NotificationService.Instance.PostWarning("Sélectionnez un utilisateur");
             return;
         }
         Confirmed?.Invoke(this, Selected);

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PostIt.Services;
 using Yavsc.Abstract.Resources;
 using Yavsc.Api.Client;
 
@@ -43,7 +44,6 @@ public partial class ResourceUsageReliefPageViewModel : ViewModelBase, IDisposab
     [ObservableProperty] public partial string PointsText { get; set; } = "";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(EraseCommand))]
     public partial bool ConfirmErasure { get; set; }
-    [ObservableProperty] public partial string StatusMessage { get; set; } = "";
 
     public IReadOnlyList<ResourceUsageSummary> FilteredUsers => Users.Where(u =>
         string.IsNullOrWhiteSpace(SearchText) ||
@@ -112,14 +112,16 @@ public partial class ResourceUsageReliefPageViewModel : ViewModelBase, IDisposab
             _snapshotCurrent = true;
             SelectedUsage = Users.FirstOrDefault(u => u.UserId == preferredUserId);
             OnPropertyChanged(nameof(FilteredUsers));
-            StatusMessage = Users.Count == 0 ? "Aucun utilisateur n’a atteint sa limite."
-                : $"{Users.Count} utilisateur(s) à la limite. Sélectionnez le compte à débloquer.";
+            if  (Users.Count == 0)
+                NotificationService.Instance.PostInfo("Aucun utilisateur n’a atteint sa limite.");
+            else
+                NotificationService.Instance.PostInfo($"{Users.Count} utilisateur(s) à la limite. Sélectionnez le compte à débloquer.");
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception error)
         {
             ClearUsage();
-            StatusMessage = $"Chargement impossible : {error.Message}";
+            NotificationService.Instance.PostError($"Chargement impossible : {error.Message}");
         }
         finally { IsBusy = false; }
     }
@@ -138,7 +140,7 @@ public partial class ResourceUsageReliefPageViewModel : ViewModelBase, IDisposab
                 cancelText: "Annuler");
             if (!confirmed)
             {
-                StatusMessage = "Confirmez l’effacement pour ce compte et ce montant.";
+                NotificationService.Instance.PostWarning("Confirmez l’effacement pour ce compte et ce montant.");
                 return;
             }
             ConfirmErasure = true;
@@ -164,14 +166,14 @@ public partial class ResourceUsageReliefPageViewModel : ViewModelBase, IDisposab
             _snapshotCurrent = true;
             OnPropertyChanged(nameof(FilteredUsers));
             UsageUpdated?.Invoke(result);
-            StatusMessage = $"{points:G29} points effacés pour {result.UserName} ({result.UserId}). "
+            NotificationService.Instance.PostInfo($"{points:G29} points effacés pour {result.UserName} ({result.UserId}). "
                 + (result.IsQuotaReached ? "La limite reste atteinte." : "La limite n’est plus atteinte.")
-                + " Les compteurs techniques sont conservés.";
+                + " Les compteurs techniques sont conservés.");
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception error)
         {
-            StatusMessage = $"Effacement impossible : {error.Message} Actualisez avant toute nouvelle tentative.";
+            NotificationService.Instance.PostError($"Effacement impossible : {error.Message} Actualisez avant toute nouvelle tentative.");
         }
         finally
         {
@@ -200,7 +202,7 @@ public partial class ResourceUsageReliefPageViewModel : ViewModelBase, IDisposab
             if (!IsAdministrator)
             {
                 ClearUsage();
-                StatusMessage = "Le rôle Administrator est requis.";
+                NotificationService.Instance.PostWarning("Le rôle Administrator est requis.");
             }
             OnPropertyChanged(nameof(IsAdministrator));
             EraseCommand.NotifyCanExecuteChanged();

@@ -25,7 +25,6 @@ public class BillingQueriesPageViewModelTests
         Assert.Equal("https://business.example/api/v1/billing/Rdv", api.Paths.Single());
         Assert.Equal(3, vm.Queries.Count);
         Assert.Contains(vm.Queries, q => q.Description == "Rendez-vous #1");
-        Assert.Contains("3 commande", vm.StatusMessage, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -45,7 +44,6 @@ public class BillingQueriesPageViewModelTests
 
         Assert.Equal(2, vm.Queries.Count);
         Assert.All(vm.Queries, q => Assert.DoesNotContain("Rejected", q.StatusLabel, StringComparison.OrdinalIgnoreCase));
-        Assert.Contains("lecture seule", vm.StatusMessage, StringComparison.OrdinalIgnoreCase);
 
         Assert.True(vm.Queries.Count > 0);
     }

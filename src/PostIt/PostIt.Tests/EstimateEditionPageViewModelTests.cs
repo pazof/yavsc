@@ -98,8 +98,6 @@ public class EstimateEditionPageViewModelTests
         await vm.SendCommand.ExecuteAsync(null);
 
         Assert.Null(api.LastBody);
-        Assert.Equal(StatusSeverity.Warning, vm.ActionStatus.Severity);
-        Assert.Contains("titre", vm.ActionStatus.Message);
     }
 
     [Fact]
@@ -113,8 +111,6 @@ public class EstimateEditionPageViewModelTests
         await vm.SendCommand.ExecuteAsync(null);
 
         Assert.Null(api.LastBody);
-        Assert.Equal(StatusSeverity.Warning, vm.ActionStatus.Severity);
-        Assert.Contains("ligne", vm.ActionStatus.Message);
     }
 
     [Fact]
@@ -128,8 +124,6 @@ public class EstimateEditionPageViewModelTests
         await vm.SendCommand.ExecuteAsync(null);
 
         Assert.Null(api.LastBody);
-        Assert.Equal(StatusSeverity.Warning, vm.ActionStatus.Severity);
-        Assert.Contains("nom", vm.ActionStatus.Message);
     }
 
     [Fact]
@@ -177,8 +171,6 @@ public class EstimateEditionPageViewModelTests
         Assert.True(vm.HasSent);
         Assert.False(vm.SendCommand.CanExecute(null));
         Assert.Equal("Devis envoyé", vm.SendLabel);
-        Assert.Equal(StatusSeverity.Info, vm.ActionStatus.Severity);
-        Assert.Contains("#7", vm.ActionStatus.Message);
     }
 
     [Fact]
@@ -193,7 +185,6 @@ public class EstimateEditionPageViewModelTests
         await vm.SendCommand.ExecuteAsync(null);
 
         Assert.False(vm.HasSent);
-        Assert.Equal(StatusSeverity.Error, vm.ActionStatus.Severity);
         Assert.True(vm.SendCommand.CanExecute(null));
     }
 

@@ -6,13 +6,14 @@ using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PostIt.Helpers;
+using PostIt.Services;
 using Yavsc;
 using Yavsc.Abstract.Workflow;
 using Yavsc.Api.Client;
 
 namespace PostIt.ViewModels;
 
-public partial class BillingQueryDetailsPageViewModel : ViewModelBase, IActionStatusViewModel
+public partial class BillingQueryDetailsPageViewModel : ViewModelBase
 {
     private readonly BillingApiClient _billingClient;
     private readonly FrontOfficeApiClient _frontClient;
@@ -56,12 +57,6 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase, IActionSt
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Pret.";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Pret.");
-
     /// <summary>Pièces jointes rattachées à la demande (par référence).</summary>
     [ObservableProperty]
     public partial ObservableCollection<AttachmentDto> Attachments { get; set; } = new();
@@ -99,7 +94,7 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase, IActionSt
         IsReadOnly = isReadOnly;
         CanAttach = canAttach;
 
-        this.SetInfoStatus("Details de commande charges.");
+        NotificationService.Instance.PostInfo("Details de commande charges.");
     }
 
     /// <summary>Constructeur pour le designer Avalonia.</summary>
@@ -110,7 +105,7 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase, IActionSt
     {
         if (IsReadOnly)
         {
-            this.SetWarningStatus("Mode lecture seule: edition desactivee.");
+            NotificationService.Instance.PostWarning("Mode lecture seule: edition desactivee.");
             return;
         }
 
@@ -126,7 +121,7 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase, IActionSt
             var vm = Form.CreateCommandPageViewModel(Activity, Performer, _billingClient);
             if (vm is null)
             {
-                this.SetWarningStatus("Ce formulaire n'est pas encore pris en charge en edition.");
+                NotificationService.Instance.PostWarning("Ce formulaire n'est pas encore pris en charge en edition.");
                 return;
             }
 
@@ -135,7 +130,7 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase, IActionSt
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur lors de l'ouverture en edition: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur lors de l'ouverture en edition: {ex.Message}");
         }
         finally
         {
@@ -176,7 +171,7 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase, IActionSt
         catch (Exception ex)
         {
             // Non bloquant : les pièces jointes sont un complément.
-            this.SetWarningStatus($"Pièces jointes indisponibles : {ex.Message}");
+            NotificationService.Instance.PostWarning($"Pièces jointes indisponibles : {ex.Message}");
         }
     }
 
@@ -205,11 +200,11 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase, IActionSt
             {
                 await _frontClient.AttachQueryFileAsync(billingCode, queryId, fileId).ConfigureAwait(true);
                 await LoadQueryAttachmentsAsync().ConfigureAwait(true);
-                this.SetInfoStatus("Pièce jointe ajoutée à la demande.");
+                NotificationService.Instance.PostInfo("Pièce jointe ajoutée à la demande.");
             }
             catch (Exception ex)
             {
-                this.SetErrorStatus($"Échec de l'attachement : {ex.Message}");
+                NotificationService.Instance.PostError($"Échec de l'attachement : {ex.Message}");
             }
         });
         await picker.InitializeAsync().ConfigureAwait(true);
@@ -225,11 +220,11 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase, IActionSt
         {
             await _frontClient.DetachQueryFileAsync(BillingCode, Id, attachment.FileId).ConfigureAwait(true);
             Attachments.Remove(attachment);
-            this.SetInfoStatus("Pièce jointe détachée de la demande.");
+            NotificationService.Instance.PostInfo("Pièce jointe détachée de la demande.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Échec du détachement : {ex.Message}");
+            NotificationService.Instance.PostError($"Échec du détachement : {ex.Message}");
         }
         finally
         {
@@ -247,11 +242,11 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase, IActionSt
             var bytes = await _fsClient.DownloadFileAsync(attachment.FileId).ConfigureAwait(true);
             var name = System.IO.Path.GetFileName(attachment.Path ?? "file");
             var saved = await FileSaveHelpers.SaveAsync(name, "bin", bytes).ConfigureAwait(true);
-            this.SetInfoStatus(saved ? "Fichier enregistré." : "Téléchargement annulé.");
+            NotificationService.Instance.PostInfo(saved ? "Fichier enregistré." : "Téléchargement annulé.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Échec du téléchargement : {ex.Message}");
+            NotificationService.Instance.PostError($"Échec du téléchargement : {ex.Message}");
         }
         finally
         {
@@ -292,13 +287,13 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase, IActionSt
         {
             var bytes = await fetch().ConfigureAwait(true);
             var saved = await FileSaveHelpers.SaveAsync(fileName, ext, bytes).ConfigureAwait(true);
-            this.SetInfoStatus(saved
+            NotificationService.Instance.PostInfo(saved
                 ? $"Fichier .{ext} enregistré."
                 : "Téléchargement annulé.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Échec du téléchargement: {ex.Message}");
+            NotificationService.Instance.PostError($"Échec du téléchargement: {ex.Message}");
         }
         finally
         {

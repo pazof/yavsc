@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PostIt.Services;
 using Yavsc.Abstract.Workflow;
 using Yavsc.Api.Client;
 using Yavsc.Models.Billing;
@@ -49,20 +50,20 @@ public partial class MBrushViewModel : BrushViewModel
     {
         if (!Consent)
         {
-            this.SetWarningStatus("Le consentement est requis pour poster la commande.");
+            NotificationService.Instance.PostWarning("Le consentement est requis pour poster la commande.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(Address))
         {
-            this.SetWarningStatus("L'adresse du rendez-vous est requise.");
+            NotificationService.Instance.PostWarning("L'adresse du rendez-vous est requise.");
             return;
         }
 
         var selectedPrestations = MultiPrestations.Where(x => x.IsSelected).ToList();
         if (selectedPrestations.Count == 0)
         {
-            this.SetWarningStatus("Sélectionnez au moins une prestation coiffure.");
+            NotificationService.Instance.PostWarning("Sélectionnez au moins une prestation coiffure.");
             return;
         }
 
@@ -109,18 +110,18 @@ public partial class MBrushViewModel : BrushViewModel
                 }).ConfigureAwait(true);
             }
 
-            this.SetInfoStatus(IsEditingExisting
+            NotificationService.Instance.PostInfo(IsEditingExisting
                 ? $"Commande #{ExistingQueryId} mise à jour sur {BillingRoute} pour {Performer.UserName}."
                 : $"Commande transmise sur {BillingRoute} pour {Performer.UserName}.");
         }
         catch (HttpRequestException ex)
             when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            this.SetWarningStatus("Accès refusé au billing (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé au billing (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur lors de l'envoi de la commande: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur lors de l'envoi de la commande: {ex.Message}");
         }
         finally
         {

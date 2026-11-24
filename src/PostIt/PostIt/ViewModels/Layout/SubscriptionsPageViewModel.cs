@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using PostIt.Services;
 using Yavsc.Abstract.Resources;
 using Yavsc.Api.Client;
 
@@ -43,9 +44,6 @@ public partial class SubscriptionsPageViewModel : ViewModelBase
     public partial ResourceUsageSummary? Usage { get; set; }
 
     [ObservableProperty]
-    public partial string? StatusMessage { get; set; }
-
-    [ObservableProperty]
     public partial bool ConfirmCancellation { get; set; }
 
     public override bool CanNavigateNext { get => false; protected set { } }
@@ -59,7 +57,7 @@ public partial class SubscriptionsPageViewModel : ViewModelBase
     private Task RefreshAsync() => RunAsync(async () =>
     {
         Apply(await _client.RefreshAsync());
-        StatusMessage = "État et paiements vérifiés auprès de PayPal.";
+        NotificationService.Instance.PostInfo("État et paiements vérifiés auprès de PayPal.");
     });
 
     private bool CanSubscribe() => !IsBusy && SelectedOffer is { Available: true }
@@ -74,7 +72,7 @@ public partial class SubscriptionsPageViewModel : ViewModelBase
         if (checkout.ApprovalUrl is null)
         {
             Apply(await _client.GetAsync());
-            StatusMessage = "Abonnement rapproché. Seuls les paiements confirmés accordent des crédits.";
+            NotificationService.Instance.PostInfo("Abonnement rapproché. Seuls les paiements confirmés accordent des crédits.");
             return;
         }
         if (!Uri.TryCreate(checkout.ApprovalUrl, UriKind.Absolute, out var uri)
@@ -83,7 +81,7 @@ public partial class SubscriptionsPageViewModel : ViewModelBase
             throw new InvalidOperationException("Lien d'approbation PayPal invalide.");
         if (!await _launch(uri))
             throw new InvalidOperationException("Impossible d'ouvrir PayPal. Réessayez pour reprendre l'approbation.");
-        StatusMessage = "Approuvez l'abonnement mensuel dans PayPal, puis revenez ici et appuyez sur Actualiser. Aucun paiement n'est confirmé par l'ouverture du navigateur.";
+        NotificationService.Instance.PostInfo("Approuvez l'abonnement mensuel dans PayPal, puis revenez ici et appuyez sur Actualiser. Aucun paiement n'est confirmé par l'ouverture du navigateur.");
     });
 
     private bool CanCancelSubscription() => !IsBusy && CurrentSubscription is { State: not "CREATING" };
@@ -100,7 +98,7 @@ public partial class SubscriptionsPageViewModel : ViewModelBase
                 cancelText: "Annuler");
             if (!confirmed)
             {
-                StatusMessage = "Cochez la confirmation de résiliation avant de continuer.";
+                NotificationService.Instance.PostError("Cochez la confirmation de résiliation avant de continuer.");
                 return;
             }
             ConfirmCancellation = true;
@@ -108,7 +106,7 @@ public partial class SubscriptionsPageViewModel : ViewModelBase
 
         Apply(await _client.CancelAsync(CurrentSubscription!.Id));
         ConfirmCancellation = false;
-        StatusMessage = "Abonnement résilié. Les droits déjà acquis restent soumis aux périodes payées.";
+        NotificationService.Instance.PostInfo("Abonnement résilié. Les droits déjà acquis restent soumis aux périodes payées.");
     }
 
     private void Apply(ResourceSubscriptionsResponse response)
@@ -124,9 +122,8 @@ public partial class SubscriptionsPageViewModel : ViewModelBase
     private async Task RunAsync(Func<Task> action)
     {
         IsBusy = true;
-        StatusMessage = null;
         try { await action(); }
-        catch (Exception ex) { StatusMessage = $"Opération d'abonnement impossible : {ex.Message}"; }
+        catch (Exception ex) { NotificationService.Instance.PostError($"Opération d'abonnement impossible : {ex.Message}"); }
         finally { IsBusy = false; }
     }
 

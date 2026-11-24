@@ -131,7 +131,7 @@ public partial class RdvViewModel : BillingCommandPageViewModel
 
         _hydratingExistingQuery = false;
 
-        this.SetInfoStatus($"Commande #{existingQuery.Id} chargée.");
+        NotificationService.Instance.PostInfo($"Commande #{existingQuery.Id} chargée.");
     }
 
     protected static BillingLocationDto BuildLocationPayload(string address, double? latitude, double? longitude, long? locationId = null)
@@ -160,17 +160,17 @@ public partial class RdvViewModel : BillingCommandPageViewModel
 
         if (string.IsNullOrWhiteSpace(PhysicalAddress.Address))
         {
-            this.SetInfoStatus("Position sélectionnée sur la carte. Complétez l'adresse puis envoyez la commande.");
+            NotificationService.Instance.PostInfo("Position sélectionnée sur la carte. Complétez l'adresse puis envoyez la commande.");
             return;
         }
 
-        this.SetInfoStatus("Position sélectionnée sur la carte.");
+        NotificationService.Instance.PostInfo("Position sélectionnée sur la carte.");
     }
 
     public void NotifyReverseGeocodingStarted()
     {
         PhysicalAddress.NotifyReverseGeocodingStarted();
-        this.SetInfoStatus(string.IsNullOrWhiteSpace(PhysicalAddress.Address)
+        NotificationService.Instance.PostInfo(string.IsNullOrWhiteSpace(PhysicalAddress.Address)
             ? "Recherche de l'adresse depuis la carte..."
             : "Recherche d'une adresse suggérée..."
         );
@@ -182,7 +182,7 @@ public partial class RdvViewModel : BillingCommandPageViewModel
         if (PhysicalAddress.HasSuggestedAddress || !string.IsNullOrWhiteSpace(PhysicalAddress.Address))
             return;
 
-        this.SetInfoStatus("Position sélectionnée sur la carte. Complétez l'adresse puis envoyez la commande.");
+        NotificationService.Instance.PostInfo("Position sélectionnée sur la carte. Complétez l'adresse puis envoyez la commande.");
     }
 
     public void ApplyResolvedAddress(string address)
@@ -194,7 +194,7 @@ public partial class RdvViewModel : BillingCommandPageViewModel
         var trimmedAddress = address.Trim();
         if (string.IsNullOrWhiteSpace(PhysicalAddress.Address))
         {
-            this.SetInfoStatus("Adresse mise à jour depuis la carte.");
+            NotificationService.Instance.PostInfo("Adresse mise à jour depuis la carte.");
             return;
         }
 
@@ -203,7 +203,7 @@ public partial class RdvViewModel : BillingCommandPageViewModel
             return;
         }
 
-        this.SetInfoStatus("Adresse suggérée depuis la carte. Appliquez-la si besoin.");
+        NotificationService.Instance.PostInfo("Adresse suggérée depuis la carte. Appliquez-la si besoin.");
     }
 
     partial void OnEventDateChanged(DateTime value)
@@ -215,25 +215,25 @@ public partial class RdvViewModel : BillingCommandPageViewModel
     {
         if (!IsSupported)
         {
-            this.SetWarningStatus(SupportMessage);
+            NotificationService.Instance.PostWarning(SupportMessage);
             return;
         }
 
         if (!Consent)
         {
-            this.SetWarningStatus("Le consentement est requis pour poster la commande.");
+            NotificationService.Instance.PostWarning("Le consentement est requis pour poster la commande.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(PhysicalAddress.Address))
         {
-            this.SetWarningStatus("L'adresse du rendez-vous est requise.");
+            NotificationService.Instance.PostWarning("L'adresse du rendez-vous est requise.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(Reason))
         {
-            this.SetWarningStatus("Le motif du rendez-vous est requis.");
+            NotificationService.Instance.PostWarning("Le motif du rendez-vous est requis.");
             return;
         }
 
@@ -275,17 +275,17 @@ public partial class RdvViewModel : BillingCommandPageViewModel
                 }).ConfigureAwait(true);
             }
 
-            this.SetInfoStatus(IsEditingExisting
+            NotificationService.Instance.PostInfo(IsEditingExisting
                 ? $"Commande #{ExistingQueryId} mise à jour sur {BillingRoute} pour {Performer.UserName}."
                 : $"Commande transmise sur {BillingRoute} pour {Performer.UserName}.");
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            this.SetWarningStatus("Accès refusé au billing (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé au billing (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur lors de l'envoi: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur lors de l'envoi: {ex.Message}");
         }
         finally
         {

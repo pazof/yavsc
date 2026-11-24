@@ -12,7 +12,7 @@ namespace PostIt.ViewModels.Capture;
 
 public record CaptureSourceOption(ScreenCaptureSource Source, string Label);
 
-public partial class ScreenCaptureViewModel : ViewModelBase, IActionStatusViewModel
+public partial class ScreenCaptureViewModel : ViewModelBase
 {
     IScreenCaptureService _captureService;
     private readonly UserFilesApiClient? _userFiles;
@@ -51,20 +51,6 @@ public partial class ScreenCaptureViewModel : ViewModelBase, IActionStatusViewMo
     }
 
     public bool CanConfigure => !IsRecording && !IsBusy;
-
-    private string _statusMessage = "Prêt.";
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        set => SetProperty(ref _statusMessage, value);
-    }
-
-    private StatusNotice _actionStatus = StatusNotice.Info("Prêt.");
-    public StatusNotice ActionStatus
-    {
-        get => _actionStatus;
-        set => SetProperty(ref _actionStatus, value);
-    }
 
     public ScreenCaptureViewModel(UserFilesApiClient userFiles)
     {
@@ -108,7 +94,7 @@ public partial class ScreenCaptureViewModel : ViewModelBase, IActionStatusViewMo
             }
             catch (Exception ex)
             {
-                this.SetErrorStatus(finalized
+                NotificationService.Instance.PostError(finalized
                     ? $"La capture est finalisée localement, mais son envoi a échoué : {ex.Message}"
                     : $"La finalisation de la capture a échoué : {ex.Message}");
             }
@@ -161,14 +147,14 @@ public partial class ScreenCaptureViewModel : ViewModelBase, IActionStatusViewMo
         if (new FileInfo(_outputFilePath).Length == 0)
             throw new InvalidOperationException("Le fichier vidéo finalisé est vide.");
 
-        this.SetInfoStatus("Envoi de la capture dans Mes fichiers / screencast...");
+        NotificationService.Instance.PostInfo("Envoi de la capture dans Mes fichiers / screencast...");
         var received = await _userFiles.UploadAsync("screencast", _outputFilePath, "video/mp4");
         if (received.Count != 1 || received[0].QuotaOffense)
             throw new InvalidOperationException("Le quota de stockage a refusé la capture.");
 
         File.Delete(_outputFilePath);
         _outputFilePath = null;
-        this.SetInfoStatus("Capture envoyée dans Mes fichiers / screencast.");
+        NotificationService.Instance.PostInfo("Capture envoyée dans Mes fichiers / screencast.");
     }
 
     private static string EnsureMp4Extension(string name) =>

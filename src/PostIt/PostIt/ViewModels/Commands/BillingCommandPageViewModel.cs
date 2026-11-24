@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PostIt.Models;
+using PostIt.Services;
 using Yavsc;
 using Yavsc.Abstract.Workflow;
 using Yavsc.Api.Client;
@@ -10,7 +11,7 @@ using Yavsc.Models.Billing;
 
 namespace PostIt.ViewModels;
 
-public abstract partial class BillingCommandPageViewModel : RemoteViewModelBase, IActionStatusViewModel
+public abstract partial class BillingCommandPageViewModel : RemoteViewModelBase
 {
     protected readonly BillingApiClient _billingClient;
 
@@ -20,12 +21,6 @@ public abstract partial class BillingCommandPageViewModel : RemoteViewModelBase,
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
-
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Pret.";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Pret.");
 
     [ObservableProperty]
     public partial string Reason { get; set; } = string.Empty;
@@ -79,7 +74,7 @@ public abstract partial class BillingCommandPageViewModel : RemoteViewModelBase,
         Form = form ?? throw new ArgumentNullException(nameof(form));
         _billingClient = billingClient ?? throw new ArgumentNullException(nameof(billingClient));
 
-        this.SetInfoStatus(SupportMessage);
+        NotificationService.Instance.PostInfo(SupportMessage);
     }
 
     partial void OnExistingQueryIdChanged(long? value)

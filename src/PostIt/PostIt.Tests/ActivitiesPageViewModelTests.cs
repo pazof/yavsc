@@ -87,7 +87,6 @@ public class ActivitiesPageViewModelTests
         Assert.False(vm.Performers[0].IsPerformerActive);
         Assert.Equal("Inactif", vm.Performers[0].PerformerStatusBadgeLabel);
         Assert.Equal("Autres spécialisations: 2", vm.Performers[0].ExtraActivityLabel);
-        Assert.Contains("brush pro", vm.StatusMessage, StringComparison.OrdinalIgnoreCase);
 
         await vm.ShowSpecializationAsync(null);
 

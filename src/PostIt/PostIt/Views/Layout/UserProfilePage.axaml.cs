@@ -27,7 +27,7 @@ public partial class UserProfilePage : ContentPage
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel is null)
         {
-            viewModel.StatusMessage = "Impossible d’accéder au sélecteur de fichiers.";
+            NotificationService.Instance.PostError("Impossible d’accéder au sélecteur de fichiers.");
             return;
         }
 
@@ -56,7 +56,7 @@ public partial class UserProfilePage : ContentPage
             var properties = await file.GetBasicPropertiesAsync();
             if (properties.Size is > 2 * 1024 * 1024)
             {
-                viewModel.StatusMessage = "L’avatar ne doit pas dépasser 2 Mo.";
+                NotificationService.Instance.PostError("L’avatar ne doit pas dépasser 2 Mo.");
                 return;
             }
 
@@ -64,7 +64,7 @@ public partial class UserProfilePage : ContentPage
             var api = app?.ServiceProvider?.GetRequiredService<YavscApiClient>();
             if (api is null)
             {
-                viewModel.StatusMessage = "Client API indisponible.";
+                NotificationService.Instance.PostError("Client API indisponible.");
                 return;
             }
 
@@ -73,12 +73,12 @@ public partial class UserProfilePage : ContentPage
             await viewModel.RefreshAsync();
             if (viewModel.IsProfileLoaded)
             {
-                viewModel.StatusMessage = message;
+                NotificationService.Instance.PostInfo(message);
             }
         }
         catch (Exception ex)
         {
-            viewModel.StatusMessage = $"Impossible d’envoyer l’avatar : {ex.Message}";
+            NotificationService.Instance.PostError($"Impossible d’envoyer l’avatar : {ex.Message}");
         }
         finally
         {
@@ -94,7 +94,7 @@ public partial class UserProfilePage : ContentPage
         {
             if (DataContext is UserProfilePageViewModel profile)
             {
-                profile.StatusMessage = "La page des cercles est indisponible.";
+                NotificationService.Instance.PostError("La page des cercles est indisponible.");
             }
             return;
         }
@@ -111,7 +111,7 @@ public partial class UserProfilePage : ContentPage
         {
             if (DataContext is UserProfilePageViewModel profile)
             {
-                profile.StatusMessage = "La configuration professionnelle est indisponible.";
+                NotificationService.Instance.PostError("La configuration professionnelle est indisponible.");
             }
             return;
         }

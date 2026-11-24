@@ -25,7 +25,6 @@ public class AdministrationAccessTests(AvaloniaUiFixture ui)
         Assert.True(model.ResourceUsage?.IsQuotaReached);
         Assert.False(model.IsProfileLoaded);
         Assert.False(model.SaveProfileCommand.CanExecute(null));
-        Assert.Contains("resource_quota_exceeded", model.StatusMessage);
     }
 
     [Fact]
@@ -39,7 +38,6 @@ public class AdministrationAccessTests(AvaloniaUiFixture ui)
         await model.RefreshAsync();
         Assert.True(Assert.Single(model.UsageOverview).IsQuotaReached);
         Assert.Empty(model.Users);
-        Assert.Contains("les usages restent consultables", model.StatusMessage);
     }
 
     [Fact]
@@ -163,7 +161,6 @@ public class AdministrationAccessTests(AvaloniaUiFixture ui)
         await vm.RefreshAsync();
         Assert.Empty(api.Requests);
         Assert.Empty(vm.Users);
-        Assert.Contains("Administrator", vm.StatusMessage);
     }
 
     [Fact]
@@ -176,7 +173,6 @@ public class AdministrationAccessTests(AvaloniaUiFixture ui)
         await vm.RefreshAsync();
         Assert.Empty(vm.Users);
         Assert.Empty(vm.UsageOverview);
-        Assert.Contains("indisponible", vm.StatusMessage);
         Assert.DoesNotContain(api.Requests, path => path.EndsWith("/resource-usage/me"));
     }
 
@@ -258,7 +254,6 @@ public class AdministrationAccessTests(AvaloniaUiFixture ui)
         await vm.RefreshAsync();
         Assert.False(vm.IsProfileLoaded);
         Assert.False(vm.SaveProfileCommand.CanExecute(null));
-        Assert.Contains("Impossible de charger le profil", vm.StatusMessage);
     }
 
     internal sealed class ProfileTransport : YavscApiClient

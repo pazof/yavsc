@@ -135,7 +135,7 @@
             <PathIcon Data="{StaticResource search_regular}" />
           </CommandBarButton.Icon>
         </CommandBarButton>
-        <CommandBarButton Label="Share" >
+        <CommandBarButton Label="Share">
           <CommandBarButton.Icon>
             <PathIcon Data="{StaticResource share_android_regular}" />
           </CommandBarButton.Icon>
@@ -164,21 +164,21 @@
       </CommandBar.SecondaryCommands>
     </CommandBar>
   </NavigationPage.TopCommandBar>
-    <Grid
-      x:Name="MainGrid"
-      Margin="5,5,10,5"
-      HorizontalAlignment="Stretch"
-      VerticalAlignment="Stretch"
-      RowDefinitions="Auto,Auto,*,4,2*,Auto">
+  <Grid
+    x:Name="MainGrid"
+    Margin="5,5,10,5"
+    HorizontalAlignment="Stretch"
+    VerticalAlignment="Stretch"
+    RowDefinitions="Auto,Auto,*,4,2*,Auto">
 
 
-      <Border
-        x:Name="PostsListBorder"
-        Grid.Row="2"
-        Margin="12"
-        Padding="8"
-        BorderBrush="Gray"
-        BorderThickness="1">
+    <Border
+      x:Name="PostsListBorder"
+      Grid.Row="2"
+      Margin="12"
+      Padding="8"
+      BorderBrush="Gray"
+      BorderThickness="1">
 
       <WrapPanel
         x:Name="BlogsHeaderPanel"
@@ -207,77 +207,77 @@
                     CornerRadius="6"
                     IsVisible="{Binding IsPublished}">
                     <TextBlock
+                      Background="Black"
                       FontSize="10"
                       FontWeight="SemiBold"
                       Foreground="#81F881"
-                      Background="Black"
                       Text="Publié" />
                   </Border>
                 </StackPanel>
-                  <TextBlock Margin="0,0,16,0" Text="{Binding Author.UserName}" />
-                  <TextBlock Opacity="0.65" Text="{Binding DateModified, StringFormat='Mis à jour le {0:dd/MM/yyyy HH:mm}'}" />
+                <TextBlock Margin="0,0,16,0" Text="{Binding Author.UserName}" />
+                <TextBlock Opacity="0.65" Text="{Binding DateModified, StringFormat='Mis à jour le {0:dd/MM/yyyy HH:mm}'}" />
 
 
               </StackPanel>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-         <TextBox
+        <TextBox
           HorizontalAlignment="Right"
-          PlaceholderText="Rechercher un titre ou un auteur..."
           MaxLines="1"
+          PlaceholderText="Rechercher un titre ou un auteur..."
           Text="{Binding SearchText, Mode=TwoWay}" />
       </WrapPanel>
-      </Border>
+    </Border>
 
-      <GridSplitter
-        x:Name="PostsSplitter"
-        Grid.Row="3"
-        Margin="12,0"
-        HorizontalAlignment="Stretch"
-        ResizeDirection="Rows" />
+    <GridSplitter
+      x:Name="PostsSplitter"
+      Grid.Row="3"
+      Margin="12,0"
+      HorizontalAlignment="Stretch"
+      ResizeDirection="Rows" />
 
-      <Grid
-        x:Name="PostEditor"
-        Grid.Row="4"
-        Margin="12"
+    <Grid
+      x:Name="PostEditor"
+      Grid.Row="4"
+      Margin="12"
+      HorizontalAlignment="Stretch"
+      VerticalAlignment="Stretch"
+      IsVisible="{Binding IsEditing}"
+      RowSpacing="10">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <TextBox
+        x:Name="DraftTitleTextBox"
+        Grid.Row="0"
+        PlaceholderText="Title"
+        Text="{Binding DraftTitle, Mode=TwoWay}" />
+
+      <postitControls:MarkdownEditorControl
+        x:Name="ArticleEditor"
+        Grid.Row="1"
         HorizontalAlignment="Stretch"
         VerticalAlignment="Stretch"
-        IsVisible="{Binding IsEditing}"
-        RowSpacing="10">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="*" />
-          <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+        Document="{Binding DraftArticleDocument, Mode=TwoWay}"
+        IsPreviewVisible="{Binding IsMarkdownViewerVisible, Mode=TwoWay}"
+        MarkdownText="{Binding DraftArticle, Mode=TwoWay}" />
 
-        <TextBox
-          x:Name="DraftTitleTextBox"
-          Grid.Row="0"
-          PlaceholderText="Title"
-          Text="{Binding DraftTitle, Mode=TwoWay}" />
-
-        <postitControls:MarkdownEditorControl
-          x:Name="ArticleEditor"
-          Grid.Row="1"
-          HorizontalAlignment="Stretch"
-          VerticalAlignment="Stretch"
-          Document="{Binding DraftArticleDocument, Mode=TwoWay}"
-          IsPreviewVisible="{Binding IsMarkdownViewerVisible, Mode=TwoWay}"
-          MarkdownText="{Binding DraftArticle, Mode=TwoWay}" />
-
-        <Border
-          x:Name="AttachmentsBorder"
-          Grid.Row="2"
-          Padding="8"
-          HorizontalAlignment="Stretch"
-          VerticalAlignment="Stretch"
-          BorderBrush="LightGray"
-          BorderThickness="1">
-          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <Border
+        x:Name="AttachmentsBorder"
+        Grid.Row="2"
+        Padding="8"
+        HorizontalAlignment="Stretch"
+        VerticalAlignment="Stretch"
+        BorderBrush="LightGray"
+        BorderThickness="1">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
           <StackPanel Spacing="4">
             <TextBlock FontWeight="SemiBold" Text="Pièces jointes" />
             <ItemsControl ItemsSource="{Binding DraftAttachments}">
@@ -288,53 +288,53 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
-          </ScrollViewer>
-        </Border>
-
-      </Grid>
-      <Grid
-        x:Name="PostReader"
-        Grid.Row="4"
-        MaxWidth="900"
-        Margin="12"
-        HorizontalAlignment="Stretch"
-        IsVisible="{Binding !IsEditing}"
-        RowDefinitions="Auto,Auto,*"
-        RowSpacing="12">
-        <TextBlock
-          FontSize="28"
-          FontWeight="SemiBold"
-          Text="{Binding ReaderTitle}"
-          TextWrapping="Wrap" />
-        <WrapPanel
-          Grid.Row="1"
-          IsVisible="{Binding SelectedPost, Converter={x:Static ObjectConverters.IsNotNull}}"
-          Orientation="Horizontal">
-          <TextBlock Margin="0,0,16,0" Text="{Binding ReaderAuthor}" />
-          <TextBlock Opacity="0.65" Text="{Binding ReaderDateModified, StringFormat='Mis à jour le {0:dd/MM/yyyy HH:mm}'}" />
-        </WrapPanel>
-        <reader:MarkdownScrollViewer
-          x:Name="ArticleReader"
-          Grid.Row="2"
-          AssetPathRoot="{Binding ReaderBaseUrl}"
-          Markdown="{Binding ReaderArticle}"
-          SaveScrollValueWhenContentUpdated="False">
-          <reader:MarkdownScrollViewer.Plugins>
-            <reader:MdAvPlugins>
-              <reader:MdAvPlugins.PathResolver>
-                <services:BlogImageResolver />
-              </reader:MdAvPlugins.PathResolver>
-            </reader:MdAvPlugins>
-          </reader:MarkdownScrollViewer.Plugins>
-        </reader:MarkdownScrollViewer>
-        <TextBlock
-          Grid.RowSpan="3"
-          HorizontalAlignment="Center"
-          VerticalAlignment="Center"
-          IsVisible="{Binding SelectedPost, Converter={x:Static ObjectConverters.IsNull}}"
-          Text="Choisissez un billet dans la liste pour le lire."
-          TextWrapping="Wrap" />
-      </Grid>
+        </ScrollViewer>
+      </Border>
 
     </Grid>
+    <Grid
+      x:Name="PostReader"
+      Grid.Row="4"
+      MaxWidth="900"
+      Margin="12"
+      HorizontalAlignment="Stretch"
+      IsVisible="{Binding !IsEditing}"
+      RowDefinitions="Auto,Auto,*"
+      RowSpacing="12">
+      <TextBlock
+        FontSize="28"
+        FontWeight="SemiBold"
+        Text="{Binding ReaderTitle}"
+        TextWrapping="Wrap" />
+      <WrapPanel
+        Grid.Row="1"
+        IsVisible="{Binding SelectedPost, Converter={x:Static ObjectConverters.IsNotNull}}"
+        Orientation="Horizontal">
+        <TextBlock Margin="0,0,16,0" Text="{Binding ReaderAuthor}" />
+        <TextBlock Opacity="0.65" Text="{Binding ReaderDateModified, StringFormat='Mis à jour le {0:dd/MM/yyyy HH:mm}'}" />
+      </WrapPanel>
+      <reader:MarkdownScrollViewer
+        x:Name="ArticleReader"
+        Grid.Row="2"
+        AssetPathRoot="{Binding ReaderBaseUrl}"
+        Markdown="{Binding ReaderArticle}"
+        SaveScrollValueWhenContentUpdated="False">
+        <reader:MarkdownScrollViewer.Plugins>
+          <reader:MdAvPlugins>
+            <reader:MdAvPlugins.PathResolver>
+              <services:BlogImageResolver />
+            </reader:MdAvPlugins.PathResolver>
+          </reader:MdAvPlugins>
+        </reader:MarkdownScrollViewer.Plugins>
+      </reader:MarkdownScrollViewer>
+      <TextBlock
+        Grid.RowSpan="3"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        IsVisible="{Binding SelectedPost, Converter={x:Static ObjectConverters.IsNull}}"
+        Text="Choisissez un billet dans la liste pour le lire."
+        TextWrapping="Wrap" />
+    </Grid>
+
+  </Grid>
 </ContentPage>

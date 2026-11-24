@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PostIt.Controls;
 using PostIt.Models;
+using PostIt.Services;
 
 namespace PostIt.ViewModels;
 
@@ -30,7 +31,7 @@ namespace PostIt.ViewModels;
 /// until the Yavsc.Org endpoint exists; the contract there will
 /// be <c>POST /api/signature/{devisId}</c> with this same payload.
 /// </summary>
-public partial class SignaturePageViewModel : ViewModelBase, IActionStatusViewModel
+public partial class SignaturePageViewModel : ViewModelBase
 {
     /// <summary>
     /// Default capture surface, in DIPs. 3:1 ratio matches a
@@ -38,12 +39,6 @@ public partial class SignaturePageViewModel : ViewModelBase, IActionStatusViewMo
     /// </summary>
     public const double DefaultWidth = 600;
     public const double DefaultHeight = 200;
-
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Prêt.";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Prêt.");
 
     [ObservableProperty]
     public partial int StrokeCount { get; set; }
@@ -112,7 +107,7 @@ public partial class SignaturePageViewModel : ViewModelBase, IActionStatusViewMo
 
     private void OnStrokeCompleted(object? sender, SignaturePadData data)
     {
-        this.SetInfoStatus($"Trait terminé. {data.StrokeCount} trait(s).");
+        NotificationService.Instance.PostInfo($"Trait terminé. {data.StrokeCount} trait(s).");
         RefreshCounts();
     }
 
@@ -130,7 +125,7 @@ public partial class SignaturePageViewModel : ViewModelBase, IActionStatusViewMo
     public void Clear()
     {
         _control?.Clear();
-        this.SetInfoStatus("Effacé.");
+        NotificationService.Instance.PostInfo("Effacé.");
         RefreshCounts();
     }
 
@@ -139,14 +134,14 @@ public partial class SignaturePageViewModel : ViewModelBase, IActionStatusViewMo
     {
         if (_control is null)
         {
-            this.SetWarningStatus("Contrôle non attaché.");
+            NotificationService.Instance.PostWarning("Contrôle non attaché.");
             return;
         }
 
         var data = _control.Snapshot();
         if (data.IsEmpty)
         {
-            this.SetWarningStatus("Rien à capturer.");
+            NotificationService.Instance.PostWarning("Rien à capturer.");
             return;
         }
 
@@ -154,11 +149,11 @@ public partial class SignaturePageViewModel : ViewModelBase, IActionStatusViewMo
         {
             var path = WriteCapture(data);
             LastCapturedPath = path;
-            this.SetInfoStatus($"Capture enregistrée: {path}");
+            NotificationService.Instance.PostInfo($"Capture enregistrée: {path}");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         await Task.CompletedTask;
     }

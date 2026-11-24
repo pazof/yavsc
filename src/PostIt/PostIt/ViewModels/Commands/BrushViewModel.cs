@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PostIt.Models;
+using PostIt.Services;
 using Yavsc.Abstract.Workflow;
 using Yavsc.Api.Client;
 using Yavsc.Models.Billing;
@@ -59,7 +60,7 @@ public partial class BrushViewModel : RdvViewModel
                 SelectedPrestation = AvailablePrestations.FirstOrDefault();
             }
 
-            this.SetStatus(
+            NotificationService.Instance.Post(
                 AvailablePrestations.Count == 0
                     ? "Aucune prestation coiffure disponible."
                     : SupportMessage,
@@ -68,11 +69,11 @@ public partial class BrushViewModel : RdvViewModel
         catch (HttpRequestException ex)
         when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            this.SetWarningStatus("Accès refusé au catalogue de prestations (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé au catalogue de prestations (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur lors du chargement des prestations: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur lors du chargement des prestations: {ex.Message}");
         }
         finally
         {
@@ -84,19 +85,19 @@ public partial class BrushViewModel : RdvViewModel
     {
         if (!Consent)
         {
-            this.SetWarningStatus("Le consentement est requis pour poster la commande.");
+            NotificationService.Instance.PostWarning("Le consentement est requis pour poster la commande.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(Address))
         {
-            this.SetWarningStatus("L'adresse du rendez-vous est requise.");
+            NotificationService.Instance.PostWarning("L'adresse du rendez-vous est requise.");
             return;
         }
 
         if (SelectedPrestation is null)
         {
-            this.SetWarningStatus("Sélectionnez une prestation coiffure.");
+            NotificationService.Instance.PostWarning("Sélectionnez une prestation coiffure.");
             return;
         }
 
@@ -146,18 +147,18 @@ public partial class BrushViewModel : RdvViewModel
                 }).ConfigureAwait(true);
             }
 
-            this.SetInfoStatus(IsEditingExisting
+            NotificationService.Instance.PostInfo(IsEditingExisting
                 ? $"Commande #{ExistingQueryId} mise à jour sur {BillingRoute} pour {Performer.UserName}."
                 : $"Commande transmise sur {BillingRoute} pour {Performer.UserName}.");
         }
         catch (HttpRequestException ex)
         when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            this.SetWarningStatus("Accès refusé au billing (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé au billing (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur lors de l'envoi de la commande: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur lors de l'envoi de la commande: {ex.Message}");
         }
         finally
         {

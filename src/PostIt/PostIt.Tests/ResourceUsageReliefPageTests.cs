@@ -40,7 +40,6 @@ public sealed class ResourceUsageReliefPageTests(AvaloniaUiFixture ui)
         Assert.False(vm.EraseCommand.CanExecute(null));
         var administration = new AdministrationPageViewModel(null, session: session);
         await administration.OpenResourceUsageReliefCommand.ExecuteAsync(null);
-        Assert.Contains("Administrator", administration.StatusMessage);
     }, TestContext.Current.CancellationToken);
 
     [Fact]
@@ -75,8 +74,6 @@ public sealed class ResourceUsageReliefPageTests(AvaloniaUiFixture ui)
         Assert.False(vm.SelectedUsage.IsQuotaReached);
         Assert.False(vm.ConfirmErasure);
         Assert.False(vm.EraseCommand.CanExecute(null));
-        Assert.Contains("n’est plus atteinte", vm.StatusMessage);
-        Assert.Contains("alice", vm.StatusMessage);
         Assert.Contains("GET https://example.invalid/api/v1/resource-usage/admin", transport.Requests);
         Assert.Contains("POST https://example.invalid/api/v1/resource-usage/admin/alice/erase", transport.Requests);
     }, TestContext.Current.CancellationToken);
@@ -146,7 +143,6 @@ public sealed class ResourceUsageReliefPageTests(AvaloniaUiFixture ui)
         vm.PointsText = "100";
         vm.ConfirmErasure = true;
         await vm.EraseCommand.ExecuteAsync(null);
-        Assert.Contains("Actualisez", vm.StatusMessage);
         Assert.False(vm.ConfirmErasure);
         vm.ConfirmErasure = true;
         Assert.False(vm.EraseCommand.CanExecute(null));

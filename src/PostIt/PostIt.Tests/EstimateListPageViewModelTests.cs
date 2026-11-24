@@ -73,7 +73,6 @@ public class EstimateListPageViewModelTests
         await vm.InitializeAsync();
 
         Assert.Empty(vm.Estimates);
-        Assert.Contains("Aucun devis", vm.StatusMessage);
     }
 
     private sealed class StubEstimateListApi : IYavscApiClient

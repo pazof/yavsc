@@ -14,10 +14,11 @@ using Yavsc;
 using Yavsc.Abstract.Workflow;
 using Yavsc.Api.Client;
 using PostIt.Models;
+using PostIt.Services;
 
 namespace PostIt.ViewModels;
 
-public partial class ProviderOngoingRequestsPageViewModel : ViewModelBase, IActionStatusViewModel
+public partial class ProviderOngoingRequestsPageViewModel : ViewModelBase
 {
     public const string SortByDate = "Date (plus récent d'abord)";
     public const string SortByDateAsc = "Date (plus ancien d'abord)";
@@ -52,12 +53,6 @@ public partial class ProviderOngoingRequestsPageViewModel : ViewModelBase, IActi
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
-
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Chargement des demandes fournisseur...";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Chargement des demandes fournisseur...");
 
     public string Title => "Mes demandes en cours";
 
@@ -110,7 +105,7 @@ public partial class ProviderOngoingRequestsPageViewModel : ViewModelBase, IActi
                 .ToList();
 
             ApplyFilter();
-            this.SetInfoStatus(_allQueries.Count == 0
+            NotificationService.Instance.PostInfo(_allQueries.Count == 0
                 ? "Aucune demande en cours pour votre profil fournisseur."
                 : $"{_allQueries.Count} demande(s) en cours chargée(s).");
         }
@@ -118,13 +113,13 @@ public partial class ProviderOngoingRequestsPageViewModel : ViewModelBase, IActi
         {
             _allQueries = new List<BillingQuerySummaryDto>();
             Queries = new ObservableCollection<BillingQuerySummaryDto>();
-            this.SetWarningStatus("Accès refusé au billing (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé au billing (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
             _allQueries = new List<BillingQuerySummaryDto>();
             Queries = new ObservableCollection<BillingQuerySummaryDto>();
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {
@@ -141,7 +136,7 @@ public partial class ProviderOngoingRequestsPageViewModel : ViewModelBase, IActi
     {
         if (SelectedQuery is null)
         {
-            this.SetWarningStatus("Sélectionnez une demande.");
+            NotificationService.Instance.PostWarning("Sélectionnez une demande.");
             return;
         }
 
@@ -177,7 +172,7 @@ public partial class ProviderOngoingRequestsPageViewModel : ViewModelBase, IActi
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur lors de l'ouverture: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur lors de l'ouverture: {ex.Message}");
         }
         finally
         {
@@ -190,7 +185,7 @@ public partial class ProviderOngoingRequestsPageViewModel : ViewModelBase, IActi
     {
         if (SelectedQuery is null)
         {
-            this.SetWarningStatus("Sélectionnez une demande.");
+            NotificationService.Instance.PostWarning("Sélectionnez une demande.");
             return;
         }
 
@@ -211,7 +206,7 @@ public partial class ProviderOngoingRequestsPageViewModel : ViewModelBase, IActi
             var vm = form.CreateCommandPageViewModel(activity, performer, _billingClient);
             if (vm is null)
             {
-                this.SetWarningStatus($"Le formulaire '{form.ActionName}' n'est pas pris en charge en édition.");
+                NotificationService.Instance.PostWarning($"Le formulaire '{form.ActionName}' n'est pas pris en charge en édition.");
                 return;
             }
 
@@ -220,7 +215,7 @@ public partial class ProviderOngoingRequestsPageViewModel : ViewModelBase, IActi
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur lors de l'ouverture en édition: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur lors de l'ouverture en édition: {ex.Message}");
         }
         finally
         {
@@ -236,19 +231,19 @@ public partial class ProviderOngoingRequestsPageViewModel : ViewModelBase, IActi
     {
         if (SelectedQuery is null)
         {
-            this.SetWarningStatus("Sélectionnez une demande.");
+            NotificationService.Instance.PostWarning("Sélectionnez une demande.");
             return;
         }
 
         if (_estimateClient is null)
         {
-            this.SetWarningStatus("Le client devis n'est pas disponible.");
+            NotificationService.Instance.PostWarning("Le client devis n'est pas disponible.");
             return;
         }
 
         if (!CanIssueEstimates)
         {
-            this.SetWarningStatus("Un identifiant d'entreprise est nécessaire pour émettre un devis.");
+            NotificationService.Instance.PostWarning("Un identifiant d'entreprise est nécessaire pour émettre un devis.");
             return;
         }
 
@@ -348,7 +343,7 @@ public partial class ProviderOngoingRequestsPageViewModel : ViewModelBase, IActi
         }
         catch
         {
-            this.SetWarningStatus("Le tri a été appliqué, mais sa sauvegarde a échoué.");
+            NotificationService.Instance.PostWarning("Le tri a été appliqué, mais sa sauvegarde a échoué.");
         }
     }
 

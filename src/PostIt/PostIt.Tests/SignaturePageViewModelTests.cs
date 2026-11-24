@@ -66,7 +66,6 @@ public class SignaturePageViewModelTests
 
         Assert.Equal(1, vm.StrokeCount);
         Assert.Equal(2, vm.PointCount);
-        Assert.Contains("1 trait", vm.StatusMessage);
     }
 
     [Fact]
@@ -85,7 +84,6 @@ public class SignaturePageViewModelTests
         Assert.Equal(0, vm.StrokeCount);
         Assert.Equal(0, vm.PointCount);
         Assert.Empty(pad.Strokes);
-        Assert.Contains("Effacé", vm.StatusMessage);
     }
 
     [Fact]
@@ -97,7 +95,6 @@ public class SignaturePageViewModelTests
 
         await vm.CaptureAsync();
 
-        Assert.Contains("Rien", vm.StatusMessage);
         Assert.Null(vm.LastCapturedPath);
     }
 

@@ -133,8 +133,7 @@ public class BillingCommandPageViewModelTests
 
         Assert.Equal(48.856612, vm.Latitude);
         Assert.Equal(2.352246, vm.Longitude);
-        Assert.Contains("Position sélectionnée", vm.StatusMessage, StringComparison.OrdinalIgnoreCase);
-    }
+     }
 
     [Fact]
     public void EventDateSelection_round_trips_with_EventDate_for_DatePicker_binding()

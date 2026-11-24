@@ -13,10 +13,11 @@ using Yavsc;
 using Yavsc.Api.Client;
 using Yavsc.Abstract.Workflow;
 using PostIt.Models;
+using PostIt.Services;
 
 namespace PostIt.ViewModels;
 
-public partial class BillingQueriesPageViewModel : ViewModelBase, IActionStatusViewModel
+public partial class BillingQueriesPageViewModel : ViewModelBase
 {
     private readonly BillingApiClient _billingClient;
 
@@ -34,12 +35,6 @@ public partial class BillingQueriesPageViewModel : ViewModelBase, IActionStatusV
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
-
-    [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "Chargement des commandes...";
-
-    [ObservableProperty]
-    public partial StatusNotice ActionStatus { get; set; } = StatusNotice.Info("Chargement des commandes...");
 
     public string Title => IsReadOnly
         ? $"Demandes en cours ({Form.Title})"
@@ -95,17 +90,17 @@ public partial class BillingQueriesPageViewModel : ViewModelBase, IActionStatusV
                 .ToList();
 
             Queries = new ObservableCollection<BillingQueryDisplayItem>(filtered);
-            this.SetInfoStatus(BuildLoadedStatusMessage(filtered.Count));
+            NotificationService.Instance.PostInfo(BuildLoadedStatusMessage(filtered.Count));
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
             Queries = new ObservableCollection<BillingQueryDisplayItem>();
-            this.SetWarningStatus("Accès refusé au billing (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé au billing (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
             Queries = new ObservableCollection<BillingQueryDisplayItem>();
-            this.SetErrorStatus($"Erreur: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur: {ex.Message}");
         }
         finally
         {
@@ -118,7 +113,7 @@ public partial class BillingQueriesPageViewModel : ViewModelBase, IActionStatusV
     {
         if (SelectedQuery is null)
         {
-            this.SetWarningStatus("Sélectionnez une commande.");
+            NotificationService.Instance.PostWarning("Sélectionnez une commande.");
             return;
         }
 
@@ -149,11 +144,11 @@ public partial class BillingQueriesPageViewModel : ViewModelBase, IActionStatusV
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            this.SetWarningStatus("Accès refusé au billing (scope 'api'). Déconnectez puis reconnectez-vous.");
+            NotificationService.Instance.PostWarning("Accès refusé au billing (scope 'api'). Déconnectez puis reconnectez-vous.");
         }
         catch (Exception ex)
         {
-            this.SetErrorStatus($"Erreur lors de l'ouverture: {ex.Message}");
+            NotificationService.Instance.PostError($"Erreur lors de l'ouverture: {ex.Message}");
         }
         finally
         {

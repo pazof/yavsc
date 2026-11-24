@@ -7,6 +7,7 @@ using Avalonia.Platform.Storage;
 using PostIt.ViewModels;
 using PostIt.Helpers;
 using Yavsc.Abstract.Administration;
+using PostIt.Services;
 
 namespace PostIt.Views;
 
@@ -35,11 +36,11 @@ public partial class AdministrationPage : ContentPage
             var data = await vm.ExportTransferAsync();
             var content = JsonSerializer.SerializeToUtf8Bytes(data, new JsonSerializerOptions { WriteIndented = true });
             if (!await FileSaveHelpers.SaveAsync("yavsc-business-data.json", "json", content)) return;
-            vm.StatusMessage = "Données métier exportées.";
+            NotificationService.Instance.PostInfo("Données métier exportées.");
         }
         catch (Exception ex)
         {
-            vm.StatusMessage = $"Export impossible : {ex.Message}";
+            NotificationService.Instance.PostError($"Export impossible : {ex.Message}");
         }
         finally { vm.IsBusy = false; }
     }
@@ -59,7 +60,7 @@ public partial class AdministrationPage : ContentPage
                     cancelText: "Annuler");
                 if (!confirmed)
                 {
-                    vm.StatusMessage = "Confirmez l’import avant de choisir un fichier.";
+                    NotificationService.Instance.PostWarning("Confirmez l’import avant de choisir un fichier.");
                     return;
                 }
                 vm.ConfirmDestructiveAction = true;
@@ -87,11 +88,11 @@ public partial class AdministrationPage : ContentPage
                 ?? throw new InvalidOperationException("Le fichier est vide.");
             var result = await vm.ImportTransferAsync(transfer);
             await vm.RefreshAsync();
-            vm.StatusMessage = $"Import effectué : {result.Users} comptes, {result.Blogs} billets, {result.Activities} activités. {vm.StatusMessage}";
+            NotificationService.Instance.PostInfo($"Import effectué : {result.Users} comptes, {result.Blogs} billets, {result.Activities} activités.");
         }
         catch (Exception ex)
         {
-            vm.StatusMessage = $"Import impossible : {ex.Message}";
+            NotificationService.Instance.PostError($"Import impossible : {ex.Message}");
         }
         finally
         {
