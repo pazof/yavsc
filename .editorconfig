@@ -20,6 +20,10 @@ indent_size = 4
 tab_width = 4
 
 # Razor / ASP.NET views
+
+# IDE0320: Make anonymous function static
+dotnet_diagnostic.IDE0320.severity = none
+
 [*.cshtml]
 indent_size = 2
 
