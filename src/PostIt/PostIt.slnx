@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="../Yavsc.Abstract/Yavsc.Abstract.csproj" />
+  <Project Path="../Yavsc.Api.Client/Yavsc.Api.Client.csproj" />
+  <Project Path="PostIt.Desktop/PostIt.Desktop.csproj" />
+  <Project Path="PostIt/PostIt.csproj" />
+</Solution>
