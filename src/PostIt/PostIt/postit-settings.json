@@ -12,7 +12,7 @@
   "BlogsApiUrl": "https://blogs.pschneider.fr/api/v1/",
   "ApiUrl": "https://api.pschneider.fr/api/v1/",
   "SearchText": "",
-  "IsMarkdownViewerVisible": false,
+  "ShowPreview": false,
   "ProviderOngoingRequestsSortOption": "",
   "PodcastDefaultTitle": "Le chant des marais",
   "PodcastCameras": [

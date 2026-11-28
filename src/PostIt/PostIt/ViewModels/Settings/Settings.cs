@@ -9,11 +9,8 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Globalization;
-using System.Threading;
-using System.Threading.Tasks;
 using PostIt.Models;
 using PostIt.Services;
-using Avalonia.Threading;
 
 [assembly: InternalsVisibleTo("PostIt.Tests")]
 
@@ -46,7 +43,7 @@ public partial class Settings : ViewModelBase
     public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial bool IsMarkdownViewerVisible { get; set; } = false;
+    public partial bool ShowPreview { get; set; } = false;
 
     [ObservableProperty]
     public partial string ProviderOngoingRequestsSortOption { get; set; } = string.Empty;

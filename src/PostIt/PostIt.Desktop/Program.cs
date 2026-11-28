@@ -2,7 +2,7 @@ using System;
 using Avalonia;
 using PostIt.Services;
 using PostIt.CLIOptions;
-using MonApp.Services.Linux;
+using PostIt.Desktop.Services.Linux;
 
 namespace PostIt.Desktop;
 

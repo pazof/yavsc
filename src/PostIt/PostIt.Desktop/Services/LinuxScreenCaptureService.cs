@@ -9,7 +9,7 @@ using Microsoft.Win32.SafeHandles;
 using PostIt.Interfaces;
 using Tmds.DBus.Protocol;
 
-namespace MonApp.Services.Linux;
+namespace PostIt.Desktop.Services.Linux;
 
 
 [SupportedOSPlatform("linux")]
@@ -66,8 +66,8 @@ public class LinuxScreenCaptureService : IScreenCaptureService
         string senderName = _dbusConnection.UniqueName!.TrimStart(':').Replace('.', '_');
 
         // 2. Création de la session ScreenCast
-        string sessionToken = $"monapp_sess_{Guid.NewGuid():N}";
-        string createToken = $"monapp_req_{Guid.NewGuid():N}";
+        string sessionToken = $"postit_sess_{Guid.NewGuid():N}";
+        string createToken = $"postit_req_{Guid.NewGuid():N}";
         string expectedCreatePath = $"/org/freedesktop/portal/desktop/request/{senderName}/{createToken}";
 
         var createResponse = await SendPortalRequestAsync(
@@ -90,7 +90,7 @@ public class LinuxScreenCaptureService : IScreenCaptureService
         };
         uint cursorMode = options.CaptureCursor ? 2u : 1u;
 
-        string selectToken = $"monapp_req_{Guid.NewGuid():N}";
+        string selectToken = $"postit_req_{Guid.NewGuid():N}";
         string expectedSelectPath = $"/org/freedesktop/portal/desktop/request/{senderName}/{selectToken}";
 
         await SendPortalRequestAsync(
@@ -105,7 +105,7 @@ public class LinuxScreenCaptureService : IScreenCaptureService
         );
 
         // 4. Démarrage du flux (Popup système)
-        string startToken = $"monapp_req_{Guid.NewGuid():N}";
+        string startToken = $"postit_req_{Guid.NewGuid():N}";
         string expectedStartPath = $"/org/freedesktop/portal/desktop/request/{senderName}/{startToken}";
 
         var startResponse = await SendPortalRequestAsync(

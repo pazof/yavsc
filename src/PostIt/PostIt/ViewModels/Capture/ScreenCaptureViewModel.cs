@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PostIt.Interfaces;
-using PostIt.Models;
 using PostIt.Services;
 using Yavsc.Api.Client;
 
@@ -57,7 +57,11 @@ public partial class ScreenCaptureViewModel : ViewModelBase
         if (Platform.IsScreenCaptureSupported)
             _captureService = Platform.CreateScreenCaptureService!();
         else
-            throw new NotSupportedException("Screen capture is not supported on this platform.");
+        {
+            if (!Design.IsDesignMode)
+                throw new NotSupportedException("Screen capture is not supported on this platform.");
+
+        }
 
         _userFiles = userFiles;
         SelectedCaptureSource = CaptureSources[0];
