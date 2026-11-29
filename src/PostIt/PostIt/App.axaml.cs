@@ -9,6 +9,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Live.Avalonia;
 using Microsoft.Extensions.DependencyInjection;
 using PostIt.Helpers;
@@ -208,9 +209,10 @@ public partial class App : Application, ILiveView, IVMPusherApp
 
     public void InitializeSingleViewLifetime(Settings settings, ISingleViewApplicationLifetime singleViewPlatform)
     {
-        singleViewPlatform.MainView = View = ServiceProvider!.GetRequiredService<MainView>();
-        ConfigureRootView(View);
+        var rootView = ServiceProvider!.GetRequiredService<MainView>();
+        ConfigureRootView(rootView);
         ApplyStettings(settings);
+        singleViewPlatform.MainView = rootView;
     }
 
     public void InitializeActivityLifetime(Settings settings, IActivityApplicationLifetime singleViewFactoryApplicationLifetime)
@@ -259,7 +261,7 @@ public partial class App : Application, ILiveView, IVMPusherApp
     private void ConfigureRootView(MainView rootView, Page[]? restoredPages)
     {
         var initialized = false;
-        rootView.AttachedToVisualTree += (_, _) =>
+        void InitializeNavigation() =>
             Dispatcher.UIThread.Post(async () =>
             {
                 if (initialized)
@@ -283,6 +285,7 @@ public partial class App : Application, ILiveView, IVMPusherApp
                     }
                 }
             });
+        rootView.AttachedToVisualTree += (_, _) => InitializeNavigation();
 
         var sessionStatus = ServiceProvider!.GetRequiredService<SessionStatusViewModel>();
         if (!_sessionNavigationConfigured)
@@ -294,6 +297,8 @@ public partial class App : Application, ILiveView, IVMPusherApp
             rootView.DataContext = ServiceProvider!.GetRequiredService<HomePageViewModel>();
 
         this.View = rootView;
+        if (rootView.IsAttachedToVisualTree())
+            InitializeNavigation();
     }
 
     /// <summary>

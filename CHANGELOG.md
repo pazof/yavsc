@@ -36,6 +36,8 @@
 
 ### Fixed
 
+* [PostIt/Browser] Initialize root navigation before attaching the browser view, and handle roots already attached to the visual tree. Prevent a successful login from closing the authentication modal onto an empty screen; cover immediate attachment and the OIDC login transition with a UI regression.
+
 * [Yavsc.Api/Tests] Preserve the shared SQLite schema while resetting API integration-test data, preventing hosted workers from observing missing `LiveFlow` tables during test-host shutdown.
 
 * [PostIt/Blogs] Keep a newly created post readable when its creation response temporarily omits author details, and include the author in server-side create/detail payloads so relative resource URLs can be resolved after save.

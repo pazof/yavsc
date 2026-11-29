@@ -109,7 +109,7 @@
 
         <CommandBarToggleButton
           DataContext="{Binding #BlogsPageRoot.DataContext}"
-          IsChecked="{Binding IsMarkdownViewerVisible, Mode=TwoWay}"
+          IsChecked="{Binding ShowPreview, Mode=TwoWay}"
           IsVisible="{Binding IsEditing}"
           Label="Aperçu">
           <CommandBarToggleButton.Icon>
@@ -266,7 +266,7 @@
         HorizontalAlignment="Stretch"
         VerticalAlignment="Stretch"
         Document="{Binding DraftArticleDocument, Mode=TwoWay}"
-        IsPreviewVisible="{Binding IsMarkdownViewerVisible, Mode=TwoWay}"
+        IsPreviewVisible="{Binding ShowPreview, Mode=TwoWay}"
         MarkdownText="{Binding DraftArticle, Mode=TwoWay}" />
 
       <Border

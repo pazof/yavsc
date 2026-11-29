@@ -1,4 +1,5 @@
 ﻿using System.Threading.Tasks;
+using System.Runtime.InteropServices.JavaScript;
 using Avalonia;
 using Avalonia.Browser;
 using PostIt;
@@ -6,13 +7,24 @@ using PostIt.Services;
 
 internal sealed partial class Program
 {
-    private static Task Main(string[] args)
+    private static async Task Main(string[] args)
     {
-        Platform.IsPodcastSupported = false;
+        await JSHost.ImportAsync("PostIt.Browser.Auth", "../auth.js");
 
-        return BuildAvaloniaApp()
+        Platform.IsPodcastSupported = false;
+        Platform.CreateBrowser = () => new BrowserOidcBrowser();
+        Platform.CreateTokenStore = () => new BrowserTokenStore();
+        Platform.PrepareBrowser = BrowserAuthenticationInterop.OpenLoginPopup;
+        Platform.CloseBrowser = BrowserAuthenticationInterop.CloseLoginPopup;
+        Platform.AuthenticationRedirectUri = BrowserAuthenticationInterop.GetCallbackUri();
+        Platform.LoginRequiresUserGesture = true;
+
+        await BuildAvaloniaApp()
             .WithInterFont()
-            .StartBrowserAppAsync("out");
+            .StartBrowserAppAsync("out", new BrowserPlatformOptions
+            {
+                FrameworkAssetPathResolver = fileName => $"../_content/Avalonia.Browser/{fileName}"
+            });
     }
 
     public static AppBuilder BuildAvaloniaApp()

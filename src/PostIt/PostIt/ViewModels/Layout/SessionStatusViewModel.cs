@@ -85,6 +85,8 @@ public partial class SessionStatusViewModel : ViewModelBase
             throw new InvalidOperationException("Client d'authentification indisponible.");
         if (await Api.TrySilentLoginAsync())
             await RefreshAsync();
+        else if (Platform.LoginRequiresUserGesture)
+            Refresh();
         else
             await LoginAsync();
     }
@@ -162,6 +164,9 @@ public partial class SessionStatusViewModel : ViewModelBase
         {
             if (api is null)
                 throw new InvalidOperationException("Client d'authentification indisponible.");
+            if (Platform.PrepareBrowser is { } prepareBrowser && !prepareBrowser())
+                throw new InvalidOperationException(
+                    "Le navigateur a bloqué la fenêtre de connexion. Autorisez les fenêtres popup puis réessayez.");
             await api.LoginInteractiveAsync().ConfigureAwait(true);
         }
         catch (Exception ex)
@@ -171,6 +176,7 @@ public partial class SessionStatusViewModel : ViewModelBase
         }
         finally
         {
+            Platform.CloseBrowser?.Invoke();
             IsBusy = false;
         }
 

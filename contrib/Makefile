@@ -4,6 +4,7 @@ APP_PROJECT_NAMES=Org Blogs Api
 SLNDIR=..
 APP_INSTALL_ENV=preprod
 APP_INSTALL_PREFIX=preprod-
+CRAFTSMANDIR=/srv/www/craftsman
 
 include .$(APP_INSTALL_ENV).env
 
@@ -121,7 +122,7 @@ install-service-%: /etc/systemd/system/$(APP_INSTALL_PREFIX)yavsc%.service
 
 install-services: install-service-Org install-service-Blogs install-service-Api
 
-copy-binaries: build_publish_Org build_publish_Blogs build_publish_Api stop-services
+copy-binaries: build_publish_Org build_publish_Blogs build_publish_Api buildCraftsman stop-services
 	@for project in $(APP_PROJECT_NAMES); \
 		do LCAPI=$$(echo $${project}|tr [:upper:] [:lower:]) ; \
 		echo "$${project} -> $${LCAPI}" ; \
@@ -137,10 +138,17 @@ copy-binaries: build_publish_Org build_publish_Blogs build_publish_Api stop-serv
 	done
 	@sudo chown -R $(USER_AND_GROUP) $(DESTDIR)$(APPDIR)
 	@sync
+	
+	BINDIR="$(SLNDIR)/src/PostIt/PostIt.Browser/bin/$(CONFIGURATION)/$(DOTNET_FRAMEWORK)-browser/publish" ; \
+	echo BINDIR: $${BINDIR} ; \
+	sudo cp -a $${BINDIR}/* $(CRAFTSMANDIR) ; \
 
 $(DESTDIR)/etc/systemd/system/$(APP_INSTALL_PREFIX)yavsc%.service:  generated/$(APP_INSTALL_PREFIX)yavsc%.service
 	sudo cp $^ $@
 	sudo chown root:root $@
+
+buildCraftsman: 
+	dotnet publish $(SLNDIR)/src/PostIt/PostIt.Browser/PostIt.Browser.csproj
 
 build_publish_%: clean_publish_dir_%
 	@ASPNETCORE_ENV=$(CONFIGURATION) dotnet publish $(SLNDIR)/src/Yavsc.$*/Yavsc.$*.csproj
@@ -168,6 +176,7 @@ stop-services:
 $(SLNDIR)/src/Yavsc.Org/bin/$(CONFIGURATION)/$(DOTNET_FRAMEWORK)/publish: build_publish
 $(SLNDIR)/src/Yavsc.Blogs/bin/$(CONFIGURATION)/$(DOTNET_FRAMEWORK)/publish: build_publish
 $(SLNDIR)/src/Yavsc.Api/bin/$(CONFIGURATION)/$(DOTNET_FRAMEWORK)/publish: build_publish
+$(SLNDIR)/src/PostIt/PostIt.Browser/bin/$(CONFIGURATION)/$(DOTNET_FRAMEWORK)/publish: build_publish
 
 showConfig:
 	@echo CONFIGURATION: $(CONFIGURATION)

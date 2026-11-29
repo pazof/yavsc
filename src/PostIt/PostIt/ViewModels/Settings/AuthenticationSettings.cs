@@ -17,7 +17,7 @@ public partial class AuthenticationSettings : ObservableObject
     /// in <c>PostIt.Android/Properties/AndroidManifest.xml</c> must match.
     /// </summary>
     public const string AndroidRedirectUri = "android://postit-signin";
-    public const string BrowserRedirectUri = "https://postit.pschneider.fr/callback";
+    public const string BrowserRedirectUri = "https://postit.pschneider.fr/callback.html";
 
 
     public const string DefaultAuthority  = "https://yavsc.pschneider.fr";
@@ -40,7 +40,8 @@ public partial class AuthenticationSettings : ObservableObject
     /// OAuth redirect URI. Defaults to <see cref="DesktopRedirectUri"/>
     /// (custom URI scheme) which is the right answer for desktop
     /// production builds. Mobile platforms must set this to
-    /// <see cref="AndroidRedirectUri"/> before calling <c>LoginAsync</c>.
+    /// <see cref="AndroidRedirectUri"/> and browser builds to
+    /// <see cref="BrowserRedirectUri"/> before calling <c>LoginAsync</c>.
     /// </summary>
     [ObservableProperty]
     public partial string RedirectUri { get; set; }

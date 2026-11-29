@@ -28,6 +28,21 @@ dotnet publish -c Release
 
 and then, install the app, from the `src/PostIt/PostIt.Android/bin/Release/net10.0/PostIt.apk`
 
+## PostIt.Browser
+
+The browser target needs the .NET SDK selected by `global.json` and the
+`wasm-tools` workload to link Avalonia/Skia's WebAssembly native libraries:
+
+```bash
+dotnet workload install wasm-tools
+dotnet build src/PostIt/PostIt.Browser/PostIt.Browser.csproj
+```
+
+Run it locally with `dotnet run --project
+src/PostIt/PostIt.Browser/PostIt.Browser.csproj`. The OIDC popup returns to
+`/callback.html`; the `postit` client must allow that redirect URI and the app
+origin for CORS.
+
 ## PostIt native WebRTC calls (Android and Linux)
 
 Calls are opt-in on the HTTPS chat host. Configure `AudioVideoCalls` there:

@@ -40,7 +40,7 @@ public class YavscApiClient : IYavscApiClient, IAsyncDisposable
 
     public  Settings Settings {  get; }
     private readonly OidcClient _oidc;
-    private readonly TokenStore _store;
+    private readonly ITokenStore _store;
     public HttpClient Http { get; }
     private readonly BearerTokenHandler _bearer;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
@@ -62,7 +62,7 @@ public class YavscApiClient : IYavscApiClient, IAsyncDisposable
         return await ReadJsonAsync<T>(response, ct).ConfigureAwait(false);
     }
 
-    public YavscApiClient(Settings settings, TokenStore store, OidcClient? oidc = null)
+    public YavscApiClient(Settings settings, ITokenStore store, OidcClient? oidc = null)
     {
         Settings = settings;
         _store = store;

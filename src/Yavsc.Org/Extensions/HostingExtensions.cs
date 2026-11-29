@@ -830,7 +830,17 @@ public static class HostingExtensions
         // Loopback URI for desktop / browser-based PKCE flows.
         "postit://callback",
         "android://postit-signin",
-        "https://blogs.pschneider.fr"
+        "https://blogs.pschneider.fr",
+        "https://postit.pschneider.fr/callback.html",
+        "https://localhost:7169/callback.html",
+        "http://localhost:5235/callback.html"
+    };
+
+    private static readonly string[] PostItCorsOrigins = new[]
+    {
+        "https://postit.pschneider.fr",
+        "https://localhost:7169",
+        "http://localhost:5235"
     };
 
     private static readonly string[] PostItGrantTypes = new[]
@@ -883,6 +893,8 @@ public static class HostingExtensions
             // endpoint. Idempotent: missing scopes are added, nothing is
             // removed (manual revocation stays manual).
             AlignPostItClientScopes(context, existingClient);
+            AlignPostItClientRedirectUris(context, existingClient, configuration);
+            AlignPostItClientCorsOrigins(context, existingClient);
         };
     }
 
@@ -935,6 +947,15 @@ public static class HostingExtensions
             });
         }
 
+        foreach (var origin in PostItCorsOrigins)
+        {
+            context.Set<ClientCorsOrigin>().Add(new ClientCorsOrigin
+            {
+                Client = client,
+                Origin = origin
+            });
+        }
+
         // No ClientSecret row: PKCE-only clients don't need one.
         context.SaveChanges();
     }
@@ -977,6 +998,63 @@ public static class HostingExtensions
         {
             context.SaveChanges();
         }
+    }
+
+    private static void AlignPostItClientRedirectUris(
+        DbContext context,
+        IdentityServer8.EntityFramework.Entities.Client postitClient,
+        IConfiguration configuration)
+    {
+        var clientRedirectUris = context.Set<ClientRedirectUri>();
+        var existingUris = clientRedirectUris
+            .Where(uri => uri.Client == postitClient || uri.ClientId == postitClient.Id)
+            .Select(uri => uri.RedirectUri)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var changed = false;
+        foreach (var redirectUri in BuildPostItRedirectUris(configuration))
+        {
+            if (!existingUris.Add(redirectUri))
+                continue;
+
+            clientRedirectUris.Add(new ClientRedirectUri
+            {
+                Client = postitClient,
+                RedirectUri = redirectUri
+            });
+            changed = true;
+        }
+
+        if (changed)
+            context.SaveChanges();
+    }
+
+    private static void AlignPostItClientCorsOrigins(
+        DbContext context,
+        IdentityServer8.EntityFramework.Entities.Client postitClient)
+    {
+        var clientCorsOrigins = context.Set<ClientCorsOrigin>();
+        var existingOrigins = clientCorsOrigins
+            .Where(cors => cors.Client == postitClient || cors.ClientId == postitClient.Id)
+            .Select(cors => cors.Origin)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var changed = false;
+        foreach (var origin in PostItCorsOrigins)
+        {
+            if (!existingOrigins.Add(origin))
+                continue;
+
+            clientCorsOrigins.Add(new ClientCorsOrigin
+            {
+                Client = postitClient,
+                Origin = origin
+            });
+            changed = true;
+        }
+
+        if (changed)
+            context.SaveChanges();
     }
 
     /// <summary>

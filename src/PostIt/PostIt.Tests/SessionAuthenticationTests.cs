@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
 using PostIt.Services;
 using PostIt.ViewModels;
 using PostIt.Views;
@@ -15,6 +16,54 @@ namespace PostIt.Tests;
 [Collection(AvaloniaUiCollection.Name)]
 public sealed class SessionAuthenticationTests(AvaloniaUiFixture ui)
 {
+    [Fact]
+    public Task Browser_login_reveals_home_when_the_lifetime_attaches_the_view_immediately()
+        => ui.RunAsync(async () =>
+        {
+            using var authority = await OIDCStubAuthority.StartAsync();
+            var path = Path.Combine(Path.GetTempPath(), $"postit-session-{Guid.NewGuid():N}.json");
+            var app = Assert.IsType<App>(Application.Current);
+            var session = app.ServiceProvider!.GetRequiredService<SessionStatusViewModel>();
+            var previousApi = session.Api;
+            var previousView = app.View;
+            var previousBrowser = Platform.CreateBrowser;
+            var previousRequiresGesture = Platform.LoginRequiresUserGesture;
+            var window = new Window();
+            try
+            {
+                await using var api = new ProfileApi(SettingsFor(authority), new TokenStore(path));
+                session.Api = api;
+                Platform.LoginRequiresUserGesture = true;
+                Platform.CreateBrowser = () => new FakeAuthorizingBrowser(authority.LoopbackRedirectUri).CreateBrowser();
+                var root = new MainView();
+                window.Content = root;
+                window.Show();
+                app.ConfigureRootView(root);
+                Dispatcher.UIThread.RunJobs();
+                var home = Assert.IsType<HomePage>(Assert.Single(root.NavRoot.NavigationStack));
+                Assert.True(root.AuthenticationModal.IsVisible);
+
+                await session.LoginAsync();
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.True(session.IsLoggedIn);
+                Assert.False(root.AuthenticationModal.IsVisible);
+                Assert.True(root.NavRoot.IsEnabled);
+                Assert.Same(home, Assert.Single(root.NavRoot.NavigationStack));
+                Assert.True(home.IsAttachedToVisualTree());
+            }
+            finally
+            {
+                window.Close();
+                session.Api = previousApi;
+                session.Refresh();
+                app.AttachMainWindow(previousView ?? new MainView());
+                Platform.CreateBrowser = previousBrowser;
+                Platform.LoginRequiresUserGesture = previousRequiresGesture;
+                File.Delete(path);
+            }
+        }, TestContext.Current.CancellationToken);
+
     [Theory]
     [InlineData(false, 0)]
     [InlineData(true, 600)]
@@ -54,6 +103,34 @@ public sealed class SessionAuthenticationTests(AvaloniaUiFixture ui)
             }
             finally
             {
+                Platform.CreateBrowser = previousBrowser;
+                File.Delete(path);
+            }
+        }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task Browser_startup_waits_for_an_explicit_login_gesture()
+        => ui.RunAsync(async () =>
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"postit-session-{Guid.NewGuid():N}.json");
+            var previousRequiresGesture = Platform.LoginRequiresUserGesture;
+            var previousBrowser = Platform.CreateBrowser;
+            try
+            {
+                Platform.LoginRequiresUserGesture = true;
+                Platform.CreateBrowser = null;
+                await using var api = new ProfileApi(new Settings(), new TokenStore(path));
+                var model = new SessionStatusViewModel { Api = api };
+
+                await model.InitializeAsync();
+
+                Assert.True(model.IsAuthenticationRequired);
+                Assert.False(model.IsLoggedIn);
+                Assert.False(model.IsBusy);
+            }
+            finally
+            {
+                Platform.LoginRequiresUserGesture = previousRequiresGesture;
                 Platform.CreateBrowser = previousBrowser;
                 File.Delete(path);
             }

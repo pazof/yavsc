@@ -6,7 +6,8 @@
     "Authority": "https://preprod-yavsc.$DOMAIN",
     "Audience": ["api"],
     "CorsAllowedOrigins": [
-      "https://preprod-blogs.$DOMAIN"
+      "https://preprod-blogs.$DOMAIN",
+      "https://postit.$DOMAIN"
     ],
     "Bills": "bills",
     "TempDir": "temp",

@@ -9,7 +9,8 @@
     "Authority": "https://preprod-yavsc.$DOMAIN",
     "Audience": ["blogs"],
     "CorsAllowedOrigins": [
-      "https://preprod-api.$DOMAIN"
+      "https://preprod-api.$DOMAIN",
+      "https://postit.$DOMAIN"
     ],
     "UserFilesRoot": "files"
   },

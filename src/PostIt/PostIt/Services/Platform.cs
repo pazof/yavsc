@@ -64,6 +64,12 @@ public static class Platform
     public static System.Func<IBrowser?>? CreateBrowser { get; set; } =
         () => null;
 
+    public static Func<ITokenStore>? CreateTokenStore { get; set; }
+    public static Func<bool>? PrepareBrowser { get; set; }
+    public static Action? CloseBrowser { get; set; }
+    public static string? AuthenticationRedirectUri { get; set; }
+    public static bool LoginRequiresUserGesture { get; set; }
+
     /// <summary>
     /// Optional platform hook used by the shared billing form to request a
     /// current device position. Platforms that do not expose a native

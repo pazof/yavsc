@@ -5,6 +5,13 @@ using System.Text.Json.Serialization;
 
 namespace PostIt.Services;
 
+public interface ITokenStore
+{
+    RefreshTokenRecord? Load();
+    void Save(RefreshTokenRecord record);
+    void Clear();
+}
+
 /// <summary>
 /// On-disk persistence for the OIDC token bundle (access + refresh + id).
 ///
@@ -13,7 +20,7 @@ namespace PostIt.Services;
 /// profile. Future hardening: route writes through libsecret / DPAPI
 /// so the file itself is never readable in cleartext on disk.
 /// </summary>
-public sealed class TokenStore
+public sealed class TokenStore : ITokenStore
 {
     private readonly string _path;
     private readonly object _gate = new();

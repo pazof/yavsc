@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retour de connexion - PostIt</title>
+</head>
+<body>
+    <p id="status">Retour vers PostIt…</p>
+    <script>
+        const status = document.getElementById("status");
+        if (window.opener && !window.opener.closed) {
+            window.opener.postMessage(
+                { type: "postit-oidc-callback", url: window.location.href },
+                window.location.origin);
+            window.close();
+        } else {
+            status.textContent = "Impossible de retourner à PostIt. Fermez cette fenêtre et réessayez.";
+        }
+    </script>
+</body>
+</html>

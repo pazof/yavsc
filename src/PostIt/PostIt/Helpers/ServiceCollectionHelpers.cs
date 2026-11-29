@@ -19,8 +19,10 @@ public static class ServiceCollectionHelpers
     {
         var settings = new Settings();
         settings.Load();
+        if (Platform.AuthenticationRedirectUri is { } redirectUri)
+            settings.Authentication.RedirectUri = redirectUri;
 
-        var tokenStore = new TokenStore(System.IO.Path.Combine(
+        var tokenStore = Platform.CreateTokenStore?.Invoke() ?? new TokenStore(System.IO.Path.Combine(
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData),
             App.AppName, "tokens.json"));
 
