@@ -93,11 +93,13 @@ public class PermissionHandler : IAuthorizationHandler
     {
         if (resource is BlogPost blogPost)
         {
-            return applicationDbContext.CircleMembers
-            .Include(c => c.Circle)
-            .Where(m=>m.MemberId==user.GetUserId() && m.Circle.OwnerId == blogPost.AuthorId)
-            .Any();
+            var userId = user.GetUserId();
+            return !string.IsNullOrEmpty(userId)
+                && applicationDbContext.CircleAuthorizationToBlogPost
+                    .Any(a => a.BlogPostId == blogPost.Id
+                        && applicationDbContext.CircleMembers.Any(
+                            m => m.CircleId == a.CircleId && m.MemberId == userId));
         }
-        return true;
+        return false;
     }
 }

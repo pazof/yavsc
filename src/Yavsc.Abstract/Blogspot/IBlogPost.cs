@@ -16,6 +16,8 @@ namespace Yavsc.Blogspot
         // ApplicationUser navigation to a BlogPostAuthorDto.
         BlogPostAuthorDto? Author { get; }
 
+        IReadOnlyCollection<BlogAttachmentDto> Attachments { get; }
+
         /// <summary>
         /// Whether this post is published. The server derives this
         /// from the existence of a row in <c>BlogSpotPublication</c>

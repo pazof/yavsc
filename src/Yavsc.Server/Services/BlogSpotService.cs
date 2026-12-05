@@ -43,7 +43,10 @@ public class BlogSpotService
         this.logger = loggerFactory.CreateLogger<BlogSpotService>();
     }
 
-    public void AttachFiles(IFormFileCollection files, string userId, long postId)
+    public IReadOnlyList<BlogAttachedFile> AttachFiles(
+        IFormFileCollection files,
+        string userId,
+        long postId)
     {
         // Traiter les fichiers attaches s'il y en a
         if (files != null && files.Count > 0)
@@ -77,7 +80,8 @@ public class BlogSpotService
                         {
                             Path = fileInfo.FileName,
                             ContentType = formFile.ContentType,
-                            Length = formFile.Length
+                            Length = formFile.Length,
+                            OwnerId = userId
                         };
                         _context.UploadedFiles.Add(uploadedFile);
                         _context.SaveChanges(userId);
@@ -103,6 +107,11 @@ public class BlogSpotService
                 logger.LogError(ex, "Error while processing attached files for blog post {postId} and user {userId}.", postId, userId);
             }
         }
+
+        return _context.BlogAttachedFiles
+            .Include(a => a.File)
+            .Where(a => a.PostId == postId)
+            .ToList();
     }
 
     public BlogPost Create(string userId, BlogPost post )
@@ -144,6 +153,8 @@ public class BlogSpotService
     {
         BlogPost blog = await _context.BlogSpot
             .Include(p => p.Author)
+            .Include(p => p.Attachments)
+                .ThenInclude(a => a.File)
             .Include(p => p.Tags)
             .Include(p => p.Comments)
             .Include(p => p.ACL)
@@ -239,6 +250,8 @@ public class BlogSpotService
 
             posts = _context.BlogSpot
                 .Include(b => b.Author)
+                .Include(b => b.Attachments)
+                    .ThenInclude(a => a.File)
                 .Include(p => p.ACL)
                 .Include(p => p.Tags)
                 .Include(p => p.Comments)
@@ -252,6 +265,8 @@ public class BlogSpotService
             posts = _context.blogSpotPublications
                 .Include(p => p.Post)
                 .Include(b => b.Post.Author)
+                .Include(p => p.Post.Attachments)
+                    .ThenInclude(a => a.File)
                 .Include(p => p.Post.ACL)
                 .Include(p => p.Post.Tags)
                 .Include(p => p.Post.Comments)
@@ -317,6 +332,8 @@ public class BlogSpotService
         var blog = await _context.BlogSpot
             .Include(b => b.Author)
             .Include(b => b.ACL)
+            .Include(b => b.Attachments)
+                .ThenInclude(a => a.File)
             .SingleOrDefaultAsync(x => x.Id == value);
         if (blog != null)
             // Serve the publication state from its source of truth

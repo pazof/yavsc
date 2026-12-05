@@ -2,6 +2,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
+using Yavsc.Blogspot;
 
 namespace Yavsc.Models.Blog
 {
@@ -70,5 +71,28 @@ namespace Yavsc.Models.Blog
     [ForeignKey("PostId")]
     public virtual BlogPost Post { get; set; }
 
+    public BlogAttachmentDto ToPayload(BlogPost? post = null)
+    {
+      post ??= Post;
+      var owner = post.Author?.UserName ?? string.Empty;
+      var relativePath = string.Join('/', new[] { owner, "blogs", post.Id.ToString(), File.Path });
+      var url = string.Join('/', new[]
+      {
+        Constants.UserFilesPath.TrimEnd('/'),
+        Uri.EscapeDataString(owner),
+        "blogs",
+        post.Id.ToString(),
+        Uri.EscapeDataString(File.Path)
+      });
+
+      return new BlogAttachmentDto
+      {
+        FileId = FileId,
+        Path = relativePath,
+        Url = url,
+        Size = File.Length,
+        ContentType = File.ContentType
+      };
+    }
   }
 }

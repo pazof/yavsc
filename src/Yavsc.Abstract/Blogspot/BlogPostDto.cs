@@ -15,6 +15,8 @@ public class BlogPostDto : IBlogPost, INotifyPropertyChanged
 
     public BlogPostAuthorDto? Author { get; set; }
 
+    public List<BlogAttachmentDto> Attachments { get; set; } = new();
+
     public string Article { get; set ; }
     public string Photo { get; set ; }
     public long Id { get; set; }
@@ -71,6 +73,8 @@ public class BlogPostDto : IBlogPost, INotifyPropertyChanged
     public string[] Tags { get; set; }
 
     ICollection<CircleAuthorization> ICircleAuthorized.ACL => this.ACL;
+
+    IReadOnlyCollection<BlogAttachmentDto> IBlogPost.Attachments => Attachments;
 
     public string[] GetTags() => Tags;
 

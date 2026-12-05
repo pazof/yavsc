@@ -408,6 +408,11 @@ public sealed class BlogApiTests : IClassFixture<BlogsWebServerFixture>
             using var detailsDoc = JsonDocument.Parse(
                 await detailsResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
             Assert.Equal("Mis a jour via multipart", detailsDoc.RootElement.GetProperty("title").GetString());
+            var attachment = Assert.Single(detailsDoc.RootElement.GetProperty("attachments").EnumerateArray());
+            Assert.Equal("tester/blogs/" + created.Id + "/note.txt", attachment.GetProperty("path").GetString());
+            Assert.Equal(
+                $"{Yavsc.Constants.UserFilesPath}/tester/blogs/{created.Id}/note.txt",
+                attachment.GetProperty("url").GetString());
             attachmentCount = CountAttachmentsForPost(created.Id);
             Assert.True(attachmentCount >= 1);
         }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Yavsc.Blogspot;
+using Yavsc.Models;
 using Yavsc.Models.Blog;
 
 namespace Yavsc.Blogs.Tests;
@@ -84,5 +85,49 @@ public sealed class IBlogPostWireShapeTests
 
         var post = Assert.Single(posts);
         Assert.True(post.IsPublished);
+    }
+
+    [Fact]
+    public void Attachments_are_emitted_by_entities_and_round_trip_through_BlogPostDto()
+    {
+        var post = new BlogPost
+        {
+            Id = 13,
+            Title = "With attachment",
+            AuthorId = "alice",
+            Article = "x",
+            Author = new ApplicationUser
+            {
+                Id = "alice",
+                UserName = "alice",
+                Email = "alice@example.test"
+            },
+            Attachments =
+            [
+                new BlogAttachedFile
+                {
+                    FileId = 42,
+                    PostId = 13,
+                    File = new UploadedFile
+                    {
+                        Id = 42,
+                        Path = "notes.txt",
+                        Length = 123,
+                        ContentType = "text/plain"
+                    }
+                }
+            ]
+        };
+
+        IEnumerable<IBlogPost> list = new List<BlogPost> { post };
+        var json = JsonSerializer.Serialize(list, typeof(IEnumerable<IBlogPost>), WebDefaults);
+        var roundTrip = JsonSerializer.Deserialize<List<BlogPostDto>>(json, WebDefaults)!;
+
+        var attachment = Assert.Single(Assert.Single(roundTrip).Attachments);
+        Assert.Equal(42, attachment.FileId);
+        Assert.Equal("alice/blogs/13/notes.txt", attachment.Path);
+        Assert.Equal("/files/alice/blogs/13/notes.txt", attachment.Url);
+        Assert.Equal(123, attachment.Size);
+        Assert.Equal("text/plain", attachment.ContentType);
     }
 }

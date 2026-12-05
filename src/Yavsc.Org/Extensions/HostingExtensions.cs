@@ -1425,6 +1425,7 @@ ADD COLUMN IF NOT EXISTS ""Moderated"" boolean NOT NULL DEFAULT FALSE;");
         Config.GitOptions.DefaultFilesOptions.DefaultFileNames.Add("index.md");
         Config.GitOptions.StaticFileOptions.ServeUnknownFileTypes = true;
 
+        app.UseMiddleware<BlogAttachmentAuthorizationMiddleware>();
         app.UseFileServer(Config.UserFilesOptions);
 
         app.UseFileServer(Config.AvatarsOptions);

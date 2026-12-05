@@ -96,6 +96,10 @@ namespace Yavsc.Models.Blog
         [InverseProperty("Post")]
         public virtual List<Comment> Comments { get; set; }
 
+        [InverseProperty(nameof(BlogAttachedFile.Post))]
+        [System.Text.Json.Serialization.JsonIgnore]
+        public virtual List<BlogAttachedFile> Attachments { get; set; } = new();
+
         [InverseProperty("Post")]
         public virtual BlogSpotPublication Publication { get; set; }
 
@@ -145,6 +149,9 @@ namespace Yavsc.Models.Blog
                 };
             }
         }
+
+        IReadOnlyCollection<BlogAttachmentDto> IBlogPost.Attachments
+            => Attachments.Select(a => a.ToPayload(this)).ToArray();
 
         ICollection<CircleAuthorization> ICircleAuthorized.ACL
         {

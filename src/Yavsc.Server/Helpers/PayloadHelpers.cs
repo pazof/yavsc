@@ -16,6 +16,7 @@ public static class PayloadHelpers
             post.UserModified,
             post.AuthorId,
             Author = ((IBlogPost)post).Author,
+            Attachments = ((IBlogPost)post).Attachments,
             ACL = post.GetACL(),
             Tags = post.GetTags(),
             post.IsPublished

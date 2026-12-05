@@ -197,7 +197,7 @@ namespace Yavsc.Blogs.Controllers
                 : (IFormFileCollection)new FormFileCollection();
             var uid = User.GetUserId();
             var post = blogSpotService.Create(uid, blog);
-            blogSpotService.AttachFiles(files, uid, post.Id);
+            post.Attachments = blogSpotService.AttachFiles(files, uid, post.Id).ToList();
             return CreatedAtRoute("GetBlog", new { id = post.Id },
             post.GetPayload());
         }

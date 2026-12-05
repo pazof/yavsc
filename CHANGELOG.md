@@ -6,6 +6,8 @@
 
 ### Added
 
+* [Yavsc/Blogs] Renforce la protection des pièces jointes de billets : les URLs sous `/files/{auteur}/blogs/{postId}` héritent désormais de l'autorisation de lecture du billet, et les réponses liste/détail/création exposent dans `BlogPostDto.Attachments` les références, chemins, tailles et types MIME des fichiers enregistrés.
+
 * [PostIt/Android] Port the replay draft editor to Android: the page stacks the mark and range panel under the native video in portrait, the native replay seek bar previews the dragged position (latest position only, at most every 60 ms, shared `ReplayControlsState`), and mark thumbnails are copied from the native surface with `PixelCopy` through the new `IVideoFrameCapture`, since the LibVLC snapshot cannot read hardware-decoded output.
 
 * [Podcasts] Publish named marks as replay chapters: the draft stores optional mark titles (`Chapters`, at most 120 characters, a title's time is also a mark, titles of removed marks are dropped). Publication converts their times to the published timeline, embeds them in the MP4 with an FFmpeg stream copy (titles only go through an escaped metadata file) and exposes them in `PodcastResponse.Chapters`. The PostIt editor names marks, and the PostIt replay player and the web podcasts page list the chapters as buttons that seek the replay.
