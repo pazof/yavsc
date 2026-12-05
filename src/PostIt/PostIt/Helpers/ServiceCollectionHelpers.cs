@@ -1,7 +1,9 @@
 using System;
+using BruTile.Wms;
 using Microsoft.Extensions.DependencyInjection;
 using PostIt.Services;
 using PostIt.ViewModels;
+using PostIt.ViewModels.Blogs;
 using PostIt.ViewModels.Capture;
 using PostIt.ViewModels.Chat;
 using PostIt.Views;
@@ -10,6 +12,7 @@ using PostIt.Views.Chat;
 using PostIt.Views.Commands;
 using PostIt.Views.Video;
 using Yavsc.Api.Client;
+using Yavsc.Views.Blogs;
 
 namespace PostIt.Helpers;
 
@@ -52,6 +55,7 @@ public static class ServiceCollectionHelpers
         services.AddTransient<MainView>();
         services.AddTransient<BlogsPage>();
         services.AddTransient<VideoPage>();
+        services.AddTransient<Editor>();
         services.AddTransient<ReplayEditorPage>();
         services.AddTransient<PodcastsPage>();
 

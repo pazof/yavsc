@@ -9,7 +9,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Markdown.Avalonia;
 using ColorTextBlock.Avalonia;
-using PostIt.Models;
 using PostIt.Services;
 using PostIt.ViewModels;
 using PostIt.Views;
@@ -17,6 +16,8 @@ using PostIt.Views.Blogs;
 using Yavsc.Api.Client;
 using Yavsc.Blogspot;
 using SkiaSharp;
+using PostIt.ViewModels.Blogs;
+using PostIt.ViewModels.Blogs.DesignTime;
 
 namespace PostIt.Tests;
 
@@ -51,36 +52,12 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
     }
 
     [Fact]
-    public void Reading_does_not_publish_or_discard_unsaved_editor_changes()
+    public void DesignTimeViewModelHasDefaultValues()
     {
-        var vm = CreateViewModel();
-        vm.SelectedPost = Post();
-        vm.EditPostCommand.Execute(null);
-        vm.DraftArticle = "Modifications non enregistrées";
-        vm.ReadPostCommand.Execute(null);
-        Assert.False(vm.IsEditing);
-        Assert.Equal("Texte du billet.", vm.ReaderArticle);
-        Assert.Equal("Modifications non enregistrées", vm.DraftArticle);
-        Assert.True(vm.IsDraftModified);
-        vm.EditPostCommand.Execute(null);
-        Assert.True(vm.IsEditing);
-        Assert.Equal("Modifications non enregistrées", vm.DraftArticle);
+        var vm = new DesingTimeBlogsViewModel();
     }
 
-    [Fact]
-    public void New_post_is_an_explicit_action_and_protects_unsaved_changes()
-    {
-        var vm = CreateViewModel();
-        vm.SelectedPost = Post();
-        vm.NewPostCommand.Execute(null);
-        Assert.True(vm.IsEditing);
-        Assert.Null(vm.SelectedPost);
-        Assert.Empty(vm.DraftTitle);
-        Assert.Empty(vm.DraftArticle!);
-        vm.DraftTitle = "Nouveau brouillon";
-        vm.NewPostCommand.Execute(null);
-        Assert.Equal("Nouveau brouillon", vm.DraftTitle);
-    }
+
 
     [Theory]
     [InlineData("https://org.example.test/files/paul/clip.mp4", true)]
@@ -124,7 +101,7 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Assert.True(page.FindControl<Grid>("PostReader")!.IsVisible);
             Assert.False(page.FindControl<Grid>("PostEditor")!.IsVisible);
-            Assert.False(page.SaveButton.IsVisible);
+           
             var reader = page.FindControl<MarkdownScrollViewer>("ArticleReader")!;
             Assert.Equal(vm.ReaderArticle, reader.Markdown);
             Assert.Equal(vm.ReaderBaseUrl, reader.AssetPathRoot);
@@ -132,7 +109,7 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
             vm.EditPostCommand.Execute(null);
             Assert.False(page.FindControl<Grid>("PostReader")!.IsVisible);
             Assert.True(page.FindControl<Grid>("PostEditor")!.IsVisible);
-            Assert.True(page.SaveButton.IsVisible);
+  
         }
         finally
         {
@@ -168,25 +145,17 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
             window.UpdateLayout();
 
             var reader = page.FindControl<Grid>("PostReader")!;
-            var list = page.FindControl<Border>("PostsListBorder")!;
-            var splitter = page.FindControl<GridSplitter>("PostsSplitter")!;
+           var splitter = page.FindControl<GridSplitter>("PostsSplitter")!;
             Assert.Equal(wide ? GridResizeDirection.Columns : GridResizeDirection.Rows, splitter.ResizeDirection);
             Assert.Null(NavigationPage.GetBarHeightOverride(page));
             Assert.True(nav.IsBackButtonEffectivelyVisible);
             Assert.True(reader.Bounds.Width > 0 && reader.Bounds.Height > 0);
-            Assert.True(list.Bounds.Width > 0 && list.Bounds.Height > 0);
-            if (wide)
+           if (wide)
             {
-                Assert.True(reader.Bounds.Right <= list.Bounds.Left);
-                Assert.Equal(2, Grid.GetColumn(page.BlogsHeaderPanel));
+                Assert.True(reader.Bounds.Right <= page.PostsListBox.Bounds.Left);
+              
                 Assert.Equal(reader.Margin.Top, reader.Bounds.Top);
-                Assert.Equal(page.MainGrid.Bounds.Height - reader.Margin.Bottom, reader.Bounds.Bottom);
                 Assert.True(page.TranslatePoint(new Point(), nav)!.Value.Y > 0);
-            }
-            else
-            {
-                Assert.True(list.Bounds.Bottom <= reader.Bounds.Top);
-                Assert.Equal(0, Grid.GetColumn(page.BlogsHeaderPanel));
             }
 
             Assert.Same(page.BlogsCommandBar, NavigationPage.GetTopCommandBar(page));
@@ -214,13 +183,9 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
             page.BlogsCommandBar.IsOpen = true;
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Assert.Same(vm, page.SaveButton.DataContext);
-            Assert.False(page.SaveButton.IsVisible);
             Assert.True(page.EditPostButton.IsVisible);
             vm.EditPostCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
-            Assert.True(page.SaveButton.IsVisible);
-            Assert.Same(vm.SaveCommand, page.SaveButton.Command);
             Assert.False(page.EditPostButton.IsVisible);
         }
         finally

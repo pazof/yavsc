@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace PostIt.ViewModels;
@@ -13,5 +14,11 @@ public abstract class ViewModelBase : ObservableObject
     /// Gets if the user can navigate to the previous page
     /// </summary>
     public abstract bool CanNavigatePrevious { get; protected set; }
+
+    public async Task Push()
+    {
+        var app = App.Current as App;
+        await app!.PushPageAsync(this);
+    }
 
 }

@@ -8,6 +8,7 @@ using PostIt.Services;
 using PostIt.ViewModels;
 using PostIt.Views;
 using PostIt.Views.Blogs;
+using PostIt.ViewModels.Blogs;
 
 namespace PostIt.Tests;
 
@@ -71,21 +72,16 @@ public class MainPageButtonsTests(AvaloniaUiFixture ui)
             Assert.All(page.BlogsCommandBar.PrimaryCommands.OfType<Control>(),
                 control => Assert.Same(first, control.DataContext));
             Assert.Same(first.NewPostCommand, page.NewPostButton.Command);
-            Assert.Same(first.SaveCommand, page.SaveButton.Command);
             Assert.NotNull(page.ManageAclButton.Command);
-            Assert.False(page.SaveButton.IsVisible);
 
             first.IsEditing = true;
-            Assert.True(page.SaveButton.IsVisible);
 
             var second = new BlogsViewModel();
             page.DataContext = second;
             Assert.All(page.BlogsCommandBar.PrimaryCommands.OfType<Control>(),
                 control => Assert.Same(second, control.DataContext));
             Assert.Same(second.NewPostCommand, page.NewPostButton.Command);
-            Assert.Same(second.SaveCommand, page.SaveButton.Command);
             Assert.NotNull(page.ManageAclButton.Command);
-            Assert.False(page.SaveButton.IsVisible);
         }
         finally
         {

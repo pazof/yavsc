@@ -7,7 +7,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Microsoft.Extensions.DependencyInjection;
 using PostIt.Models;
 using PostIt.Services;
 
@@ -154,7 +153,7 @@ public partial class MainView : UserControl
     {
         base.OnDataContextChanged(e);
     
-        if (DataContext is ViewModels.BlogsViewModel vm && !vm.IsLoaded)
+        if (DataContext is ViewModels.Blogs.BlogsViewModel vm && !vm.IsLoaded)
             vm.RefreshAsync().Wait();
     }
 

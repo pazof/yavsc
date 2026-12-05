@@ -1,0 +1,104 @@
+<ContentPage xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+            xmlns:vm="using:PostIt.ViewModels.Blogs"
+            xmlns:vmd="using:PostIt.ViewModels.Blogs.DesignTime"
+            xmlns:postitControls="using:PostIt.Controls"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="PostIt.Views.Blogs.Editor"
+            x:DataType="vm:ArticleEditorViewModel">
+
+  <Design.DataContext>
+    <vmd:ArticleEditorDesignerViewModel />
+  </Design.DataContext>
+
+  <NavigationPage.TopCommandBar>
+    <CommandBar
+      x:Name="BlogsCommandBar"
+     IsDynamicOverflowEnabled="True">
+      <CommandBar.PrimaryCommands>
+ 
+         <CommandBarButton
+          x:Name="AddAttachmentButton"
+          Click="AddAttachment_Click"
+          IsEnabled="{Binding !IsBusy}"
+          IsVisible="{Binding IsEditing}"
+          Label="Ajouter fichiers">
+          <CommandBarButton.Icon>
+            <PathIcon Data="{StaticResource attach_regular}" />
+          </CommandBarButton.Icon>
+        </CommandBarButton>
+
+        <CommandBarToggleButton
+          IsChecked="{Binding ShowPreview, Mode=TwoWay}"
+          IsVisible="{Binding IsEditing}"
+          Label="Aperçu">
+          <CommandBarToggleButton.Icon>
+            <PathIcon Data="{StaticResource preview_link_regular}" />
+          </CommandBarToggleButton.Icon>
+        </CommandBarToggleButton>
+
+         <CommandBarButton
+          x:Name="SaveButton"
+          Classes.modified="{Binding IsDraftModified}"
+          Command="{Binding SaveCommand}"
+          IsEnabled="{Binding !IsBusy}"
+          IsVisible="{Binding IsEditing}"
+          Label="Save">
+          <CommandBarButton.Icon>
+            <PathIcon Data="{StaticResource save_regular}" />
+          </CommandBarButton.Icon>
+        </CommandBarButton>
+
+        <CommandBarToggleButton
+          Command="{Binding TogglePublishCommand}"
+          IsChecked="{Binding DraftIsPublished, Mode=TwoWay}"
+          Label="Publié">
+          <CommandBarToggleButton.Icon>
+            <PathIcon Data="{StaticResource send_regular}" />
+          </CommandBarToggleButton.Icon>
+        </CommandBarToggleButton>
+      </CommandBar.PrimaryCommands>
+    </CommandBar>
+  </NavigationPage.TopCommandBar>
+
+             <StackPanel>
+ <TextBox
+        x:Name="DraftTitleTextBox"
+        Grid.Row="0"
+        PlaceholderText="Title"
+        Text="{Binding DraftTitle, Mode=TwoWay}" />
+
+      <postitControls:MarkdownEditorControl
+        x:Name="ArticleEditor"
+        Grid.Row="1"
+        HorizontalAlignment="Stretch"
+        VerticalAlignment="Stretch"
+        Document="{Binding DraftArticleDocument, Mode=TwoWay}"
+        IsPreviewVisible="{Binding ShowPreview, Mode=TwoWay}"
+        MarkdownText="{Binding DraftArticle, Mode=TwoWay}" />
+
+      <Border
+        x:Name="AttachmentsBorder"
+        Grid.Row="2"
+        Padding="8"
+        HorizontalAlignment="Stretch"
+        VerticalAlignment="Stretch"
+        BorderBrush="LightGray"
+        BorderThickness="1">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="4">
+            <TextBlock FontWeight="SemiBold" Text="Pièces jointes" />
+            <ItemsControl ItemsSource="{Binding DraftAttachments}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding FileName}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </StackPanel>
+</ContentPage>

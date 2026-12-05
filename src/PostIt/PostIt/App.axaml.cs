@@ -16,6 +16,7 @@ using PostIt.Helpers;
 using PostIt.Interfaces;
 using PostIt.Services;
 using PostIt.ViewModels;
+using PostIt.ViewModels.Blogs;
 using PostIt.Views;
 using ReactiveUI;
 
@@ -63,10 +64,23 @@ public partial class App : Application, ILiveView, IVMPusherApp
             _exceptionHandlersRegistered = true;
         }
 
-        if (!LiveMode)
+        if (LiveMode && ApplicationLifetime is IClassicDesktopStyleApplicationLifetime liveDesktop)
         {
-            // Debugging requires pdb loading etc, so we disable live reloading
-            // during a test run with an attached debugger.
+              // Here, we create a new LiveViewHost, located in the 'Live.Avalonia'
+                // namespace, and pass an ILiveView implementation to it. The ILiveView
+                // implementation should have a parameterless constructor! Next, we
+                // start listening for any changes in the source files. And then, we
+                // show the LiveViewHost window. Simple enough, huh?
+                var window = new LiveViewHost(this, Console.WriteLine);
+                var view = (MainView) CreateView(window);
+
+                InitializeClassicDesktopLifetime(window, view, settings, liveDesktop);
+   
+                window.StartWatchingSourceFilesForHotReloading();
+                Console.WriteLine("LiveViewHost started for hot reloading.");
+                window.Show();
+        }
+        else {
 
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
@@ -80,33 +94,6 @@ public partial class App : Application, ILiveView, IVMPusherApp
             {
                 InitializeSingleViewLifetime(settings, singleViewPlatform);
             }
-        }
-        else
-        {
-            // Here, we create a new LiveViewHost, located in the 'Live.Avalonia'
-            // namespace, and pass an ILiveView implementation to it. The ILiveView
-            // implementation should have a parameterless constructor! Next, we
-            // start listening for any changes in the source files. And then, we
-            // show the LiveViewHost window. Simple enough, huh?
-            var window = new LiveViewHost(this, Console.WriteLine);
-            var view = ServiceProvider!.GetRequiredService<MainView>();
-
-            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            {
-                InitializeClassicDesktopLifetime(window, view, settings, desktop);
-            }
-            else if (ApplicationLifetime is IActivityApplicationLifetime singleViewFactoryApplicationLifetime)
-            {
-                InitializeActivityLifetime(settings, singleViewFactoryApplicationLifetime);
-            }
-            else if (ApplicationLifetime is ISingleViewApplicationLifetime singleViewPlatform)
-            {
-                InitializeSingleViewLifetime(settings, singleViewPlatform);
-            }
-
-            window.StartWatchingSourceFilesForHotReloading();
-            Console.WriteLine("LiveViewHost started for hot reloading.");
-            window.Show();
         }
 
 
@@ -137,15 +124,6 @@ public partial class App : Application, ILiveView, IVMPusherApp
         if (Current is App app)
             app.ServiceProvider?.GetService<YavscApiClient>()
                 ?.QueueExceptionReport(args.Exception, AppName);
-    }
-
-    private bool IsProduction()
-    {
-#if DEBUG
-        return false;
-#else
-    return true;
-#endif
     }
 
     public static async Task<bool> ConfirmAsync(
@@ -230,7 +208,7 @@ public partial class App : Application, ILiveView, IVMPusherApp
         var restoredPages = pages?.Select(state =>
         {
             // Do not reuse controls belonging to a destroyed Android activity.
-            var page = (Page)ActivatorUtilities.CreateInstance(ServiceProvider, state.PageType);
+            var page = (Page)ActivatorUtilities.CreateInstance(ServiceProvider!, state.PageType);
             page.DataContext = state.DataContext;
             return page;
         }).ToArray();
