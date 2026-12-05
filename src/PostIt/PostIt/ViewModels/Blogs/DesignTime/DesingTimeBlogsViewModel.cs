@@ -3,9 +3,9 @@ using Yavsc.Blogspot;
 
 namespace PostIt.ViewModels.Blogs.DesignTime;
 
-public class DesingTimeBlogsViewModel : BlogsViewModel
+public class DesignTimeBlogsViewModel : BlogsViewModel
 {
-    public DesingTimeBlogsViewModel()
+    public DesignTimeBlogsViewModel()
     {
         WindowTitle = "Design Time Blogs";
        

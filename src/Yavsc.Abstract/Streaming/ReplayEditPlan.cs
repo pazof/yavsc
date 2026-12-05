@@ -1,5 +1,5 @@
 namespace Yavsc.Abstract.Streaming;
-
+#nullable enable
 /// <summary>A half-open time range [StartMs, EndMs) in the original replay timeline.</summary>
 public readonly record struct ReplayRange(long StartMs, long EndMs)
 {

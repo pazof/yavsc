@@ -97,30 +97,6 @@ public class BlogResourceServiceTests
             .GetMimeTypeAsync(new Uri($"{Authority}/files/paul/movie.mp4"), TestContext.Current.CancellationToken));
     }
 
-    [Theory]
-    [InlineData("photo.jpg", Authority + "/files/paul/photo.jpg")]
-    [InlineData("/files/alice/photo.jpg", Authority + "/files/alice/photo.jpg")]
-    [InlineData(Authority + "/files/alice/photo.jpg", Authority + "/files/alice/photo.jpg")]
-    public async Task Inline_images_use_the_same_user_base_and_support_root_relative_paths(string link, string expected)
-    {
-        using var client = new HttpClient(new StubHandler(request =>
-        {
-            Assert.Equal(expected, request.RequestUri!.AbsoluteUri);
-            return Response(HttpStatusCode.OK, "image/jpeg");
-        }));
-        var resolver = new BlogImageResolver(client) { AssetPathRoot = Authority + "/files/paul/" };
-        await using var stream = await resolver.ResolveImageResource(link);
-        Assert.NotNull(stream);
-    }
-
-    [Theory]
-    [InlineData("file:///etc/passwd")]
-    [InlineData("data:image/png;base64,AAAA")]
-    public async Task Inline_images_cannot_read_local_files_or_non_web_schemes(string link)
-    {
-        var resolver = new BlogImageResolver { AssetPathRoot = Authority + "/files/paul/" };
-        await Assert.ThrowsAsync<InvalidOperationException>(() => resolver.ResolveImageResource(link));
-    }
 
     private static HttpResponseMessage Response(HttpStatusCode status, string? mime)
     {

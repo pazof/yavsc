@@ -4,7 +4,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:models="using:Yavsc.Blogspot"
   xmlns:postitControls="using:PostIt.Controls"
-  xmlns:reader="clr-namespace:Markdown.Avalonia;assembly=Markdown.Avalonia"
+  xmlns:md="clr-namespace:LiveMarkdown.Avalonia;assembly=LiveMarkdown.Avalonia"
   xmlns:services="using:PostIt.Services"
   xmlns:vm="using:PostIt.ViewModels.Blogs"
   xmlns:vmd="using:PostIt.ViewModels.Blogs.DesignTime"
@@ -16,7 +16,7 @@
   AutomaticallyApplySafeAreaPadding="True"
   Header="Billets de blog">
   <Design.DataContext>
-    <vmd:DesingTimeBlogsViewModel />
+    <vmd:DesignTimeBlogsViewModel />
   </Design.DataContext>
   <NavigationPage.TopCommandBar>
     <CommandBar
@@ -197,20 +197,7 @@
             <TextBlock Margin="0,0,16,0" Text="{Binding ReaderAuthor}" />
             <TextBlock Opacity="0.65" Text="{Binding ReaderDateModified, StringFormat='Mis à jour le {0:dd/MM/yyyy HH:mm}'}" />
           </WrapPanel>
-          <reader:MarkdownScrollViewer
-            x:Name="ArticleReader"
-            Grid.Row="2"
-            AssetPathRoot="{Binding ReaderBaseUrl}"
-            Markdown="{Binding ReaderArticle}"
-            SaveScrollValueWhenContentUpdated="False">
-            <reader:MarkdownScrollViewer.Plugins>
-              <reader:MdAvPlugins>
-                <reader:MdAvPlugins.PathResolver>
-                  <services:BlogImageResolver />
-                </reader:MdAvPlugins.PathResolver>
-              </reader:MdAvPlugins>
-            </reader:MarkdownScrollViewer.Plugins>
-          </reader:MarkdownScrollViewer>
+          <md:MarkdownRenderer x:Name="MarkdownRenderer" MarkdownBuilder="{Binding ReaderArticle, Converter={x:Static md:ValueConverters.ToObservableStringBuilder}}"/>
           <TextBlock
             Grid.RowSpan="3"
             HorizontalAlignment="Center"

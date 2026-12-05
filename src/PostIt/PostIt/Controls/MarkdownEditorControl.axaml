@@ -3,10 +3,9 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:AvaloniaEdit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
-    xmlns:md="using:MarkdownViewer.Core.Controls"
-    x:Name="Root"
-    HorizontalAlignment="Stretch"
-    VerticalAlignment="Stretch">
+    x:Name="Root" 
+    xmlns:md="clr-namespace:LiveMarkdown.Avalonia;assembly=LiveMarkdown.Avalonia">
+
     <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
         <Border
             BorderBrush="LightGray"
@@ -16,7 +15,7 @@
             Padding="0">
             <AvaloniaEdit:TextEditor
                 x:Name="SourceEditor"
-                Document="{Binding Document, ElementName=Root, Mode=TwoWay}"
+                Document="{Binding AvaloniaEditText, ElementName=Root, Mode=TwoWay}"
                 FontFamily="Cascadia Code,Consolas,Menlo,Monospace"
                 ShowLineNumbers="True"
                 WordWrap="True"
@@ -43,13 +42,14 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
                 HorizontalScrollBarVisibility="Auto">
-                <md:MarkdownViewer
-                    x:Name="PreviewViewer"
-                    HorizontalContentAlignment="Stretch"
-                    VerticalAlignment="Top"
-                    ClipToBounds="False"
-                    UseLayoutRounding="True"
-                    MarkdownText="{Binding MarkdownText, ElementName=Root}" />
+                <md:MarkdownRenderer x:Name="MarkdownRenderer"
+                StreamingRevealMode="Character"
+                StreamingRevealDuration="0:0:0.220" 
+                StreamingRevealRiseDuration="0:0:0.380"
+                StreamingRevealOffset="4" 
+                
+                />
+              
             </ScrollViewer>
         </Border>
     </Grid>

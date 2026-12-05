@@ -14,7 +14,6 @@ namespace PostIt.ViewModels.Chat
             this.Label = v;
             this.value = value;
         }
-
         public event EventHandler? CanExecuteChanged;
 
         public bool CanExecute(object? parameter)

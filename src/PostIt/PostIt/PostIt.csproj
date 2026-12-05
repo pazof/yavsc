@@ -36,12 +36,14 @@
     <PackageReference Include="DirectShowLib" />
     <PackageReference Include="LibVLCSharp.Avalonia" />
     <PackageReference Include="Live.Avalonia" />
+    <PackageReference Include="LiveMarkdown.Avalonia" />
+    <PackageReference Include="LiveMarkdown.Avalonia.Math" />
+    <PackageReference Include="LiveMarkdown.Avalonia.Mermaid" />
+    <PackageReference Include="LiveMarkdown.Avalonia.Svg.Skia" />
     <PackageReference Include="Mapsui" />
     <PackageReference Include="Mapsui.Avalonia12" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="IdentityModel.OidcClient" />
-    <PackageReference Include="MarkdownViewer.Core" />
-    <PackageReference Include="Markdown.Avalonia.Tight" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Mono.Options" />

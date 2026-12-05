@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 namespace Yavsc.Abstract.Streaming;
-
+#nullable enable
 /// <summary>The lifecycle of a retained live broadcast.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<PodcastState>))]
 public enum PodcastState { Live, Completed, Interrupted, Planned }

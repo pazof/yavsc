@@ -57,6 +57,7 @@ public partial class BlogsPage : ContentPage
         if (DataContext is ViewModels.Blogs.BlogsViewModel vm)
         {
             await vm.InitializeAsync();
+            
         }
     }
 

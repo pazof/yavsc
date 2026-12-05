@@ -19,6 +19,7 @@ using PostIt.ViewModels;
 using PostIt.ViewModels.Blogs;
 using PostIt.Views;
 using ReactiveUI;
+using LiveMarkdown.Avalonia;
 
 namespace PostIt;
 
@@ -47,6 +48,24 @@ public partial class App : Application, ILiveView, IVMPusherApp
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+
+        MarkdownNode.Register<MathInlineNode>();
+        MarkdownNode.Register<MathBlockNode>(); // This is also required for block-level LaTeX support, e.g. $$...$$
+
+        // Also, you can use the following code to register/unregister multiple nodes at once if needed:
+        MarkdownNode.Edit(builder => builder
+            .Register<MathInlineNode>()
+            .Register<MathBlockNode>()
+        // .Unregister<SomeBuiltInNode>() // You can even unregister some built-in nodes if you want to disable certain Markdown features
+        );
+        AsyncImageLoader.DefaultDecoders =
+        [
+            SvgImageDecoder.Shared,
+            DefaultBitmapDecoder.Shared
+        ];
+        MarkdownRenderer.ConfigurePipeline += x => x.UseMermaid();
+        MarkdownNode.Register<MermaidBlockNode>();
+        AsyncImageLoader.DefaultCache = FileBasedAsyncImageLoaderCache.Shared;
     }
 
     public override void OnFrameworkInitializationCompleted()

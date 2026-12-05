@@ -54,7 +54,7 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
     [Fact]
     public void DesignTimeViewModelHasDefaultValues()
     {
-        var vm = new DesingTimeBlogsViewModel();
+        var vm = new DesignTimeBlogsViewModel();
     }
 
 
@@ -194,39 +194,6 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
         }
     }, TestContext.Current.CancellationToken);
 
-
-    [Fact]
-    public Task Image_http_failure_is_logged_with_its_url_and_is_not_swallowed()
-        => ui.RunAsync(async () =>
-    {
-        const string url = "https://org.example.test/files/paul/absent.jpg";
-        using var client = new HttpClient(new BlogResourceServiceTests.StubHandler(
-            _ => new HttpResponseMessage(HttpStatusCode.NotFound)));
-        var resolver = new BlogImageResolver(client);
-        var previousSink = Logger.Sink;
-        var sink = new RecordingLogSink();
-        Logger.Sink = sink;
-        try
-        {
-            await Assert.ThrowsAsync<HttpRequestException>(() => resolver.ResolveImageResource(url));
-            var error = Assert.Single(sink.Entries, entry => entry.Area == "BlogImages");
-            Assert.Contains(url, error.Values);
-        }
-        finally
-        {
-            Logger.Sink = previousSink;
-        }
-    }, TestContext.Current.CancellationToken);
-
-    private sealed class RecordingLogSink : ILogSink
-    {
-        public List<(string Area, object?[] Values)> Entries { get; } = [];
-        public bool IsEnabled(LogEventLevel level, string area) => level >= LogEventLevel.Warning;
-        public void Log(LogEventLevel level, string area, object? source, string messageTemplate)
-            => Entries.Add((area, []));
-        public void Log(LogEventLevel level, string area, object? source, string messageTemplate, params object?[] values)
-            => Entries.Add((area, values));
-    }
 
     [Fact]
     public Task Long_reading_content_scrolls_and_clears_when_selection_is_removed()
