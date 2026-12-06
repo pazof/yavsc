@@ -120,6 +120,12 @@ La maintenance renouvelle les jetons 60 secondes avant expiration,
 sans attendre un appel API. Les échecs temporaires sont retentés après
 30 secondes ; la reprise d'activité réveille également la maintenance.
 L'option Android de maintien en arrière-plan conserve son comportement.
+Le seed OIDC aligne le client public `postit` à chaque démarrage :
+`offline_access` et les access tokens JWT sont activés, le refresh token
+expire par glissement après 30 jours d'inactivité avec un plafond absolu
+d'un an. Les instances qui partagent temporairement le même stockage
+peuvent réutiliser le refresh token afin d'éviter qu'une reconnexion valide
+ne soit transformée en `invalid_grant` par une rotation concurrente.
 
 Un échec de login ou de renouvellement, l'expiration sans refresh token,
 une déconnexion explicite ou un 401 authentifié persistant après la

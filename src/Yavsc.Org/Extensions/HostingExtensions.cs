@@ -824,6 +824,9 @@ public static class HostingExtensions
     }
 
     private const string PostItClientId = "postit";
+    private const int PostItAccessTokenLifetime = 60 * 60;
+    private const int PostItSlidingRefreshTokenLifetime = 30 * 24 * 60 * 60;
+    private const int PostItAbsoluteRefreshTokenLifetime = 365 * 24 * 60 * 60;
 
     private static readonly string[] PostItRedirectUris = new[]
     {
@@ -895,6 +898,7 @@ public static class HostingExtensions
             AlignPostItClientScopes(context, existingClient);
             AlignPostItClientRedirectUris(context, existingClient, configuration);
             AlignPostItClientCorsOrigins(context, existingClient);
+            AlignPostItClientSessionSettings(context, existingClient);
         };
     }
 
@@ -911,11 +915,20 @@ public static class HostingExtensions
         var client = new IdentityServer8.EntityFramework.Entities.Client
         {
             ClientId = PostItClientId,
+            ClientName = "PostIt",
             Enabled = true,
             RequireClientSecret = false,
             RequirePkce = true,
             ProtocolType = "oidc",
             RequireConsent = false,
+            AllowOfflineAccess = true,
+            AccessTokenType = 0,
+            AccessTokenLifetime = PostItAccessTokenLifetime,
+            RefreshTokenUsage = 0,
+            RefreshTokenExpiration = 0,
+            SlidingRefreshTokenLifetime = PostItSlidingRefreshTokenLifetime,
+            AbsoluteRefreshTokenLifetime = PostItAbsoluteRefreshTokenLifetime,
+            UpdateAccessTokenClaimsOnRefresh = true,
         };
 
         context.Set<IdentityServer8.EntityFramework.Entities.Client>().Add(client);
@@ -958,6 +971,48 @@ public static class HostingExtensions
 
         // No ClientSecret row: PKCE-only clients don't need one.
         context.SaveChanges();
+    }
+
+    /// <summary>
+    /// Keep the public PostIt client's refresh-token policy consistent for
+    /// installations seeded before the durable session settings existed.
+    /// Reusing a refresh token is intentional: desktop and browser instances
+    /// can briefly share the persisted token and must not invalidate the
+    /// token held by the other instance.
+    /// </summary>
+    private static void AlignPostItClientSessionSettings(
+        DbContext context,
+        IdentityServer8.EntityFramework.Entities.Client postitClient)
+    {
+        var changed = false;
+
+        void SetIfDifferent<T>(T value, Func<T> read, Action<T> write)
+        {
+            if (EqualityComparer<T>.Default.Equals(read(), value))
+                return;
+            write(value);
+            changed = true;
+        }
+
+        SetIfDifferent(true, () => postitClient.AllowOfflineAccess,
+            value => postitClient.AllowOfflineAccess = value);
+        SetIfDifferent(0, () => postitClient.AccessTokenType,
+            value => postitClient.AccessTokenType = value);
+        SetIfDifferent(PostItAccessTokenLifetime, () => postitClient.AccessTokenLifetime,
+            value => postitClient.AccessTokenLifetime = value);
+        SetIfDifferent(0, () => postitClient.RefreshTokenUsage,
+            value => postitClient.RefreshTokenUsage = value);
+        SetIfDifferent(0, () => postitClient.RefreshTokenExpiration,
+            value => postitClient.RefreshTokenExpiration = value);
+        SetIfDifferent(PostItSlidingRefreshTokenLifetime, () => postitClient.SlidingRefreshTokenLifetime,
+            value => postitClient.SlidingRefreshTokenLifetime = value);
+        SetIfDifferent(PostItAbsoluteRefreshTokenLifetime, () => postitClient.AbsoluteRefreshTokenLifetime,
+            value => postitClient.AbsoluteRefreshTokenLifetime = value);
+        SetIfDifferent(true, () => postitClient.UpdateAccessTokenClaimsOnRefresh,
+            value => postitClient.UpdateAccessTokenClaimsOnRefresh = value);
+
+        if (changed)
+            context.SaveChanges();
     }
 
     /// <summary>

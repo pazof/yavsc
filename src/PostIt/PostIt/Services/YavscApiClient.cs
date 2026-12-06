@@ -230,9 +230,9 @@ public class YavscApiClient : IYavscApiClient, IAsyncDisposable
                 catch (Exception ex)
                 {
                     Console.Error.WriteLine($"Session maintenance failed: {ex}");
-                    SessionChanged?.Invoke($"Renouvellement automatique de la session impossible : {ex.Message}");
-                    NotificationService.Instance.Post($"Renouvellement automatique de la session impossible : {ex.Message}",
-                        PostIt.Models.StatusSeverity.Error);
+                    if (ex is RefreshFailedException { IsPermanent: true })
+                        continue;
+
                     await _maintenanceChanged.WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
                 }
             }

@@ -17,4 +17,14 @@
   <ItemGroup>
     <ProjectReference Include="..\PostIt\PostIt.csproj" />
   </ItemGroup>
+  <Target Name="PostItFixOnigwrapWasmReference" BeforeTargets="_PrepareForBrowserWasmBuildNative">
+    <ItemGroup Condition="'$(WasmEnableThreads)' != 'true' and !Exists('$(OnigwrapWasmLibraryPath)/$(EmscriptenVersion)/st/libonigwrap.a')">
+      <NativeFileReference Remove="$(OnigwrapWasmLibraryPath)/$(EmscriptenVersion)/st/libonigwrap.a" />
+      <NativeFileReference Include="$(OnigwrapWasmLibraryPath)/3.1.56/st/libonigwrap.a" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(WasmEnableThreads)' == 'true' and !Exists('$(OnigwrapWasmLibraryPath)/$(EmscriptenVersion)/mt/libonigwrap.a')">
+      <NativeFileReference Remove="$(OnigwrapWasmLibraryPath)/$(EmscriptenVersion)/mt/libonigwrap.a" />
+      <NativeFileReference Include="$(OnigwrapWasmLibraryPath)/3.1.56/mt/libonigwrap.a" />
+    </ItemGroup>
+  </Target>
 </Project>

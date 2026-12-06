@@ -7,15 +7,16 @@ using Avalonia.Input;
 using Avalonia.Logging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Markdown.Avalonia;
-using ColorTextBlock.Avalonia;
+using AvaloniaEdit;
+using Avalonia.Media;
+using LiveMarkdown.Avalonia;
+using PostIt.Controls;
 using PostIt.Services;
 using PostIt.ViewModels;
 using PostIt.Views;
 using PostIt.Views.Blogs;
 using Yavsc.Api.Client;
 using Yavsc.Blogspot;
-using SkiaSharp;
 using PostIt.ViewModels.Blogs;
 using PostIt.ViewModels.Blogs.DesignTime;
 
@@ -40,6 +41,19 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
             new Settings { Authentication = new AuthenticationSettings { Authority = "https://org.example.test" } },
             resources: resources);
 
+    private static (ArticleEditorViewModel ViewModel, CallRecorder Recorder) CreateEditorViewModel()
+    {
+        var recorder = new CallRecorder();
+        var client = new BlogApiClient(
+            new RecordingYavscApiClient(recorder),
+            "https://blogs.example.test/api/v1/");
+        var settings = new Settings
+        {
+            Authentication = new AuthenticationSettings { Authority = "https://org.example.test" }
+        };
+        return (new ArticleEditorViewModel(client, settings, Post()), recorder);
+    }
+
     [Fact]
     public void Selecting_a_post_defaults_to_reading_and_uses_the_author_login()
     {
@@ -55,6 +69,107 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
     public void DesignTimeViewModelHasDefaultValues()
     {
         var vm = new DesignTimeBlogsViewModel();
+    }
+
+    [Fact]
+    public Task Article_editor_updates_preview_and_marks_save_button_modified()
+        => ui.RunAsync(async () =>
+    {
+        var (vm, _) = CreateEditorViewModel();
+        var page = new Editor { DataContext = vm };
+        var navigation = new NavigationPage();
+        await navigation.PushAsync(page);
+        var window = new Window { Width = 800, Height = 700, Content = navigation };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            var editor = page.FindControl<MarkdownEditorControl>("ArticleEditor")!;
+            var source = editor.FindControl<TextEditor>("SourceEditor")!;
+            var preview = editor.FindControl<MarkdownRenderer>("MarkdownRenderer")!;
+            var save = page.FindControl<CommandBarButton>("SaveButton")!;
+
+            Assert.Same(vm.DraftArticleDocument, source.Document);
+            Assert.Equal(vm.DraftArticle, preview.MarkdownBuilder!.ToString());
+            Assert.False(vm.IsDraftModified);
+            Assert.True(vm.IsEditing);
+            Assert.True(vm.SaveCommand.CanExecute(null));
+            Assert.True(save.IsEffectivelyEnabled);
+            Assert.Equal(FontWeight.Normal, save.FontWeight);
+
+            source.Document!.Text = "# Nouveau contenu";
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Assert.Equal("# Nouveau contenu", vm.DraftArticle);
+            Assert.Equal("# Nouveau contenu", preview.MarkdownBuilder!.ToString());
+            Assert.True(vm.IsDraftModified);
+            Assert.True(save.IsEffectivelyEnabled);
+            Assert.Equal(FontWeight.Bold, save.FontWeight);
+
+            vm.DraftTitle = "Nouveau titre";
+            Assert.True(vm.IsDraftModified);
+
+            await vm.SaveAsync();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(vm.IsDraftModified);
+            Assert.Equal(FontWeight.Normal, save.FontWeight);
+        }
+        finally
+        {
+            window.Close();
+        }
+        await Task.CompletedTask;
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task Article_editor_saves_document_and_clears_modified_state()
+    {
+        var (vm, recorder) = CreateEditorViewModel();
+        BlogPostDto? locallySavedPost = null;
+        var localEditor = new ArticleEditorViewModel(
+            vm.BlogClient,
+            vm.SettingsModel,
+            vm.SelectedPost,
+            post => locallySavedPost = post);
+        vm = localEditor;
+        vm.DraftArticleDocument!.Text = "Contenu mis à jour.";
+        vm.DraftTitle = "Titre mis à jour";
+
+        await vm.SaveAsync();
+
+        Assert.False(vm.IsDraftModified);
+        var call = Assert.Single(recorder.Calls);
+        Assert.Equal(HttpMethod.Put, call.method);
+        Assert.Equal("blogspot/42", call.path);
+        var savedPost = Assert.IsType<BlogPostDto>(call.body);
+        Assert.Equal("Contenu mis à jour.", savedPost.Article);
+        Assert.Equal("Titre mis à jour", savedPost.Title);
+        Assert.Same(locallySavedPost, vm.SelectedPost);
+        Assert.Equal("Contenu mis à jour.", vm.SelectedPost!.Article);
+        Assert.Equal("Titre mis à jour", vm.SelectedPost.Title);
+    }
+
+    [Fact]
+    public void Saved_article_is_replaced_in_blogs_local_data()
+    {
+        var blogs = CreateViewModel();
+        var original = Post("Ancien contenu");
+        blogs.Posts.Add(original);
+        blogs.FilteredPosts.Add(original);
+        var saved = Post("Contenu enregistré");
+        saved.Title = "Titre enregistré";
+
+        blogs.ApplySavedPost(saved);
+
+        Assert.Same(saved, Assert.Single(blogs.Posts));
+        Assert.Same(saved, Assert.Single(blogs.FilteredPosts));
+        Assert.Same(saved, blogs.SelectedPost);
+        Assert.Equal("Contenu enregistré", blogs.ReaderArticle);
+        Assert.Equal("Titre enregistré", blogs.ReaderTitle);
     }
 
 
@@ -102,13 +217,8 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
             Assert.True(page.FindControl<Grid>("PostReader")!.IsVisible);
             Assert.False(page.FindControl<Grid>("PostEditor")!.IsVisible);
            
-            var reader = page.FindControl<MarkdownScrollViewer>("ArticleReader")!;
-            Assert.Equal(vm.ReaderArticle, reader.Markdown);
-            Assert.Equal(vm.ReaderBaseUrl, reader.AssetPathRoot);
-            Assert.Same(vm.OpenResourceCommand, Assert.IsAssignableFrom<IMarkdownEngine2>(reader.Engine).HyperlinkCommand);
-            vm.EditPostCommand.Execute(null);
-            Assert.False(page.FindControl<Grid>("PostReader")!.IsVisible);
-            Assert.True(page.FindControl<Grid>("PostEditor")!.IsVisible);
+            var reader = page.FindControl<MarkdownRenderer>("MarkdownRenderer")!;
+            Assert.Equal(vm.ReaderArticle, reader.MarkdownBuilder!.ToString());
   
         }
         finally
@@ -159,8 +269,8 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
             }
 
             Assert.Same(page.BlogsCommandBar, NavigationPage.GetTopCommandBar(page));
-            var articleScroll = page.FindControl<MarkdownScrollViewer>("ArticleReader")!
-                .GetVisualDescendants().OfType<ScrollViewer>().Single();
+            var articleScroll = page.FindControl<MarkdownRenderer>("MarkdownRenderer")!
+                .GetVisualAncestors().OfType<ScrollViewer>().First();
             Assert.InRange(articleScroll.Viewport.Height, 1, window.ClientSize.Height);
             Assert.True(articleScroll.Extent.Height > articleScroll.Viewport.Height);
             var listScroll = page.PostsListBox.GetVisualDescendants().OfType<ScrollViewer>().Single();
@@ -211,81 +321,21 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
             window.Show();
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
-            var reader = page.FindControl<MarkdownScrollViewer>("ArticleReader")!;
-            var scroll = reader.GetVisualDescendants().OfType<ScrollViewer>().Single();
+            var reader = page.FindControl<MarkdownRenderer>("MarkdownRenderer")!;
+            var scroll = reader.GetVisualAncestors().OfType<ScrollViewer>().First();
             Assert.InRange(scroll.Viewport.Height, 1, window.ClientSize.Height);
             Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
             scroll.ScrollToEnd();
             Assert.True(scroll.Offset.Y > 0);
             vm.SelectedPost = null;
             Dispatcher.UIThread.RunJobs();
-            Assert.Empty(reader.Markdown!);
+            Assert.Empty(reader.MarkdownBuilder!.ToString());
         }
         finally
         {
             window.Close();
         }
     }, TestContext.Current.CancellationToken);
-
-    [Theory]
-    [InlineData("https://yavsc.pschneider.fr/files/paul/blogs/14/IMG-20260923-WA0001.jpg")]
-    [InlineData("/files/paul/blogs/14/IMG-20260923-WA0001.jpg")]
-    [InlineData("blogs/14/IMG-20260923-WA0001.jpg")]
-    public async Task Embedded_jpeg_stream_is_seekable_at_the_start_for_markdown_decoding(string url)
-    {
-        using var source = new SKBitmap(32, 24);
-        source.Erase(SKColors.CornflowerBlue);
-        using var encoded = source.Encode(SKEncodedImageFormat.Jpeg, 90);
-        var jpeg = encoded.ToArray();
-        using var client = new HttpClient(new BlogResourceServiceTests.StubHandler(request =>
-        {
-            Assert.Equal("https://yavsc.pschneider.fr/files/paul/blogs/14/IMG-20260923-WA0001.jpg",
-                request.RequestUri!.AbsoluteUri);
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StreamContent(new NonSeekableStream(jpeg))
-            };
-        }));
-        var resolver = new BlogImageResolver(client)
-        {
-            AssetPathRoot = "https://yavsc.pschneider.fr/files/paul/"
-        };
-        await using var stream = await resolver.ResolveImageResource(url);
-        Assert.NotNull(stream);
-        Assert.True(stream.CanSeek);
-        Assert.Equal(0, stream.Position);
-        using var decoded = SKBitmap.Decode(stream);
-        Assert.NotNull(decoded);
-        Assert.Equal(32, decoded.Width);
-        Assert.Equal(24, decoded.Height);
-    }
-
-    private sealed class NonSeekableStream(byte[] bytes) : Stream
-    {
-        private readonly MemoryStream _inner = new(bytes, writable: false);
-        public override bool CanRead => _inner.CanRead;
-        public override bool CanSeek => false;
-        public override bool CanWrite => false;
-        public override long Length => throw new NotSupportedException();
-        public override long Position
-        {
-            get => throw new NotSupportedException();
-            set => throw new NotSupportedException();
-        }
-        public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-            => _inner.ReadAsync(buffer, cancellationToken);
-        public override void Flush() => throw new NotSupportedException();
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-                _inner.Dispose();
-            base.Dispose(disposing);
-        }
-    }
 
     [Fact]
     public Task Clicking_a_user_video_pushes_a_dedicated_video_viewmodel()
@@ -308,12 +358,10 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
         try
         {
             var page = new BlogsPage { DataContext = vm };
-            var reader = page.FindControl<MarkdownScrollViewer>("ArticleReader")!;
+            var reader = page.FindControl<MarkdownRenderer>("MarkdownRenderer")!;
             Dispatcher.UIThread.RunJobs();
-            var engine = Assert.IsAssignableFrom<IMarkdownEngine2>(reader.Engine);
-            var link = Assert.IsType<CHyperlink>(Assert.Single(engine.ParseGamutInline("[Vidéo](clip.mp4)")));
-            Assert.NotNull(link.Command);
-            link.Command(link.CommandParameter!);
+            Assert.Equal(vm.ReaderArticle, reader.MarkdownBuilder!.ToString());
+            vm.OpenResourceCommand.Execute("clip.mp4");
             Assert.NotNull(vm.OpenResourceCommand.ExecutionTask);
             await vm.OpenResourceCommand.ExecutionTask;
             var target = Assert.IsType<VideoPageViewModel>(root.NavRoot.NavigationStack.Last().DataContext);

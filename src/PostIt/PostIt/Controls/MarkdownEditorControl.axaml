@@ -15,7 +15,7 @@
             Padding="0">
             <AvaloniaEdit:TextEditor
                 x:Name="SourceEditor"
-                Document="{Binding AvaloniaEditText, ElementName=Root, Mode=TwoWay}"
+                Document="{Binding Document, ElementName=Root, Mode=TwoWay}"
                 FontFamily="Cascadia Code,Consolas,Menlo,Monospace"
                 ShowLineNumbers="True"
                 WordWrap="True"
@@ -43,6 +43,7 @@
                 VerticalAlignment="Stretch"
                 HorizontalScrollBarVisibility="Auto">
                 <md:MarkdownRenderer x:Name="MarkdownRenderer"
+                MarkdownBuilder="{Binding MarkdownBuilder, ElementName=Root}"
                 StreamingRevealMode="Character"
                 StreamingRevealDuration="0:0:0.220" 
                 StreamingRevealRiseDuration="0:0:0.380"

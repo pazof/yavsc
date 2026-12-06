@@ -4,12 +4,14 @@ namespace PostIt.ViewModels.Blogs.DesignTime;
 
 public class ArticleEditorDesignerViewModel : ArticleEditorViewModel
 {
+    public ArticleEditorDesignerViewModel()
+    {
+        DraftTitle = "Billet de démonstration";
+        DraftArticle = "# Markdown\n\nContenu de démonstration.";
+    }
 
     public ArticleEditorDesignerViewModel(BlogPostDto post)
+        : base(null, new Settings(), post)
     {
-        this.DraftTitle = post.Title;
-        this.DraftArticle = post.Article;
-        this.DraftIsPublished = post.IsPublished;
-      //  this.DraftAttachments = post.Attachments;
     }
 }

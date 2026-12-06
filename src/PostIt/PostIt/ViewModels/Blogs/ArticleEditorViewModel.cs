@@ -46,6 +46,7 @@ public partial class ArticleEditorViewModel : BlogsViewModelBase
     private string _savedArticle = string.Empty;
 
     private TextDocument? _draftArticleDocument;
+    private readonly Action<BlogPostDto>? _postSaved;
 
     public TextDocument? DraftArticleDocument
     {
@@ -74,12 +75,29 @@ public partial class ArticleEditorViewModel : BlogsViewModelBase
         }
     }
 
-    public ArticleEditorViewModel() : base (null, new Settings(), "Editeur")
+    public ArticleEditorViewModel()
+        : this(null, new Settings())
     {
-        
     }
 
-    private void Init(Settings? settings)
+    public ArticleEditorViewModel(
+        BlogApiClient? blogClient,
+        Settings settings,
+        BlogPostDto? post = null,
+        Action<BlogPostDto>? postSaved = null)
+        : base(blogClient, settings, "Editeur")
+    {
+        _postSaved = postSaved;
+        Init(settings);
+        IsEditing = true;
+        if (post is not null)
+        {
+            SelectedPost = post;
+            OnSelectedPostChangedCore(post);
+        }
+    }
+
+    private void Init(Settings settings)
     {
         DraftAttachments = new ObservableCollection<BlogUploadFile>();
         DraftAttachments.CollectionChanged += DraftAttachments_CollectionChanged;
@@ -152,11 +170,9 @@ public partial class ArticleEditorViewModel : BlogsViewModelBase
     }
 
 
-    void OnSelectedPostChanged(BlogPostDto? value)
+    protected override void OnSelectedPostChangedCore(BlogPostDto? value)
     {
         UpdateReader();
-        if (!_preserveDraft)
-            IsEditing = false;
         if (_preserveDraft) return;
         // Mirror the selection into the editor buffer so the
         // XAML-bound TextBox/TextEditor show the right content
@@ -319,6 +335,7 @@ public partial class ArticleEditorViewModel : BlogsViewModelBase
                     NotificationService.Instance.PostInfo($"Billet {created.Id} créé.");
                     DraftAttachments?.Clear();
                     MarkDraftSaved(savedTitle, savedArticle);
+                    _postSaved?.Invoke(created);
                 }
                 else
                     throw new InvalidOperationException("Le serveur n'a pas retourné le billet créé.");
@@ -341,6 +358,7 @@ public partial class ArticleEditorViewModel : BlogsViewModelBase
                 NotificationService.Instance.PostInfo($"Billet {SelectedPost.Id} enregistré.");
                 DraftAttachments?.Clear();
                 MarkDraftSaved(update.Title, update.Article);
+                _postSaved?.Invoke(SelectedPost);
             }
 
             UpdateReader();

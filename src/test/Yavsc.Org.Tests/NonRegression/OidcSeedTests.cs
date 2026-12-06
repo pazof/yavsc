@@ -1,3 +1,7 @@
+using IdentityServer8.EntityFramework.DbContexts;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Yavsc.Org.Tests;
 using Xunit;
 
 namespace Yavsc
@@ -97,6 +101,27 @@ namespace Yavsc
             // Belt and braces: if someone ever wipes the list thinking
             // it's stale, this test forces them to be explicit about it.
             Assert.NotEmpty(Org.Constants.ApiResourcesScopes);
+        }
+
+        [Fact]
+        public async Task PostIt_client_keeps_sessions_refreshable_for_shared_native_clients()
+        {
+            using var factory = new TestWebApplicationFactory();
+            await using var scope = factory.Services.CreateAsyncScope();
+            var configDb = scope.ServiceProvider.GetRequiredService<ConfigurationDbContext>();
+
+            var client = await configDb.Clients
+                .AsNoTracking()
+                .SingleAsync(c => c.ClientId == "postit", TestContext.Current.CancellationToken);
+
+            Assert.True(client.AllowOfflineAccess);
+            Assert.Equal(0, client.AccessTokenType);
+            Assert.Equal(60 * 60, client.AccessTokenLifetime);
+            Assert.Equal(0, client.RefreshTokenUsage);
+            Assert.Equal(0, client.RefreshTokenExpiration);
+            Assert.Equal(30 * 24 * 60 * 60, client.SlidingRefreshTokenLifetime);
+            Assert.Equal(365 * 24 * 60 * 60, client.AbsoluteRefreshTokenLifetime);
+            Assert.True(client.UpdateAccessTokenClaimsOnRefresh);
         }
     }
 }

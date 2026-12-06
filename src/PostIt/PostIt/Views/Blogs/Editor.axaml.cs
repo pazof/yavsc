@@ -10,21 +10,54 @@ namespace PostIt.Views.Blogs;
 public partial class Editor : ContentPage
 {
     private ViewModels.Blogs.ArticleEditorViewModel? _observedViewModel;
+
     public Editor()
     {
         InitializeComponent();
-        DataContextChanged += (_, _) => UpdateHyperlinkCommand();
-        AttachedToVisualTree += (_, _) => UpdateHyperlinkCommand();
-        DetachedFromVisualTree += (_, _) =>
-        {
-            if (_observedViewModel is not null)
-                _observedViewModel.PropertyChanged -= ViewModel_PropertyChanged;
-            _observedViewModel = null;
-        };
-        UpdateHyperlinkCommand();
-       
+        DataContextChanged += (_, _) => ObserveViewModel();
+        AttachedToVisualTree += (_, _) => ObserveViewModel();
+        DetachedFromVisualTree += (_, _) => ObserveViewModel(null);
     }
 
+    private void ObserveViewModel()
+        => ObserveViewModel(DataContext as ViewModels.Blogs.ArticleEditorViewModel);
+
+    private void ObserveViewModel(ViewModels.Blogs.ArticleEditorViewModel? viewModel)
+    {
+        if (_observedViewModel is not null)
+            _observedViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+
+        _observedViewModel = viewModel;
+        if (_observedViewModel is not null)
+            _observedViewModel.PropertyChanged += ViewModel_PropertyChanged;
+
+        UpdateSaveButtonHighlight();
+    }
+
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ViewModels.Blogs.ArticleEditorViewModel.IsDraftModified))
+            UpdateSaveButtonHighlight();
+    }
+
+    private void UpdateSaveButtonHighlight()
+    {
+        if (SaveButton is null)
+            return;
+
+        if (_observedViewModel?.IsDraftModified == true)
+        {
+            SaveButton.FontWeight = FontWeight.Bold;
+            SaveButton.Background = new SolidColorBrush(Color.Parse("#FFF0C2"));
+            SaveButton.Foreground = new SolidColorBrush(Color.Parse("#663C00"));
+        }
+        else
+        {
+            SaveButton.FontWeight = FontWeight.Normal;
+            SaveButton.ClearValue(TemplatedControl.BackgroundProperty);
+            SaveButton.ClearValue(TemplatedControl.ForegroundProperty);
+        }
+    }
 
     private async void AddAttachment_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
@@ -67,44 +100,6 @@ public partial class Editor : ContentPage
             ".pdf" => "application/pdf",
             _ => "application/octet-stream"
         };
-    }
-
- private void UpdateHyperlinkCommand()
-    {
-        if (_observedViewModel is not null)
-            _observedViewModel.PropertyChanged -= ViewModel_PropertyChanged;
-
-        _observedViewModel = DataContext as ViewModels.Blogs.ArticleEditorViewModel;
-        if (_observedViewModel is not null)
-            _observedViewModel.PropertyChanged += ViewModel_PropertyChanged;
-
-
-        UpdateSaveButtonHighlight();
-    }
-
-    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(ViewModels.Blogs.ArticleEditorViewModel.IsDraftModified))
-            UpdateSaveButtonHighlight();
-    }
-
-    private void UpdateSaveButtonHighlight()
-    {
-        if (SaveButton is null)
-            return;
-
-        if (_observedViewModel?.IsDraftModified == true)
-        {
-            SaveButton.FontWeight = FontWeight.Bold;
-            SaveButton.Background = new SolidColorBrush(Color.Parse("#FFF0C2"));
-            SaveButton.Foreground = new SolidColorBrush(Color.Parse("#663C00"));
-        }
-        else
-        {
-            SaveButton.FontWeight = FontWeight.Normal;
-            SaveButton.ClearValue(TemplatedControl.BackgroundProperty);
-            SaveButton.ClearValue(TemplatedControl.ForegroundProperty);
-        }
     }
 
 }

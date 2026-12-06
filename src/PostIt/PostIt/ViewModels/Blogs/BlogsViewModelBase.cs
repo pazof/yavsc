@@ -51,6 +51,15 @@ public partial class BlogsViewModelBase : ViewModelBase
     [ObservableProperty]
     public partial string? ReaderBaseUrl { get; protected set; }
 
+    partial void OnSelectedPostChanged(BlogPostDto? value)
+        => OnSelectedPostChangedCore(value);
+
+    protected virtual void OnSelectedPostChangedCore(BlogPostDto? value)
+    {
+        UpdateReader();
+        if (!_preserveDraft)
+            IsEditing = false;
+    }
 
     /// <summary>
     /// API surface that hits the Yavsc.Blogs deployment at

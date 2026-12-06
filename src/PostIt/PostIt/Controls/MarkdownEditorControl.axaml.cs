@@ -11,11 +11,14 @@ public partial class MarkdownEditorControl : UserControl
     public static readonly StyledProperty<string?> MarkdownTextProperty =
         AvaloniaProperty.Register<MarkdownEditorControl, string?>(nameof(MarkdownText));
 
-    public static readonly StyledProperty<ObservableStringBuilder?> DocumentProperty =
-        AvaloniaProperty.Register<MarkdownEditorControl, ObservableStringBuilder?>(nameof(Document));
+    public static readonly StyledProperty<TextDocument?> DocumentProperty =
+        AvaloniaProperty.Register<MarkdownEditorControl, TextDocument?>(nameof(Document));
 
     public static readonly StyledProperty<bool> IsPreviewVisibleProperty =
         AvaloniaProperty.Register<MarkdownEditorControl, bool>(nameof(IsPreviewVisible), false);
+
+    private readonly ObservableStringBuilder _markdownBuilder = new();
+    private TextDocument? _observedDocument;
 
     public string? MarkdownText
     {
@@ -23,12 +26,9 @@ public partial class MarkdownEditorControl : UserControl
         set => SetValue(MarkdownTextProperty, value);
     }
 
-    public TextDocument AvaloniaEditText
-    {
-        get => Document is null ? new TextDocument() : new TextDocument(Document.ToString());
-    }
+    public ObservableStringBuilder MarkdownBuilder => _markdownBuilder;
 
-    public ObservableStringBuilder? Document
+    public TextDocument? Document
     {
         get => GetValue(DocumentProperty);
         set => SetValue(DocumentProperty, value);
@@ -44,27 +44,67 @@ public partial class MarkdownEditorControl : UserControl
     {
         InitializeComponent();
         PropertyChanged += OnPropertyChanged;
+        Loaded += (_, _) => ObserveDocument(Document);
+        Unloaded += (_, _) => ObserveDocument(null);
     }
-
 
     private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == MarkdownTextProperty)
         {
             var text = e.NewValue as string ?? string.Empty;
-            if (Document is null || !string.Equals(Document.ToString(), text, StringComparison.Ordinal))
+            if (Document is null)
             {
-                Document = new ObservableStringBuilder(text);
+                Document = new TextDocument(text);
             }
+            else if (!string.Equals(Document.Text, text, StringComparison.Ordinal))
+            {
+                Document.Text = text;
+            }
+
+            UpdateMarkdownBuilder(text);
         }
         else if (e.Property == DocumentProperty)
         {
-            var newDocument = e.NewValue as TextDocument;
-            var text = newDocument?.Text ?? string.Empty;
-            if (!string.Equals(MarkdownText, text, StringComparison.Ordinal))
-            {
-                MarkdownText = text;
-            }
+            ObserveDocument(e.NewValue as TextDocument);
         }
+    }
+
+    private void ObserveDocument(TextDocument? document)
+    {
+        if (ReferenceEquals(_observedDocument, document))
+            return;
+
+        if (_observedDocument is not null)
+            _observedDocument.TextChanged -= Document_TextChanged;
+
+        _observedDocument = document;
+
+        if (_observedDocument is not null)
+            _observedDocument.TextChanged += Document_TextChanged;
+
+        SynchronizeFromDocument();
+    }
+
+    private void Document_TextChanged(object? sender, EventArgs e)
+        => SynchronizeFromDocument();
+
+    private void SynchronizeFromDocument()
+    {
+        var text = _observedDocument?.Text ?? string.Empty;
+        if (!string.Equals(MarkdownText, text, StringComparison.Ordinal))
+            MarkdownText = text;
+        else
+            UpdateMarkdownBuilder(text);
+    }
+
+    private void UpdateMarkdownBuilder(string text)
+    {
+        if (string.Equals(_markdownBuilder.ToString(), text, StringComparison.Ordinal))
+            return;
+
+        _markdownBuilder.Clear();
+        if (text.Length > 0)
+            _markdownBuilder.Append(text);
     }
 }

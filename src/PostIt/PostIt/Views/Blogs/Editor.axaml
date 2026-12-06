@@ -7,6 +7,7 @@
             xmlns:postitControls="using:PostIt.Controls"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="PostIt.Views.Blogs.Editor"
+             x:Name="EditorRoot"
             x:DataType="vm:ArticleEditorViewModel">
 
   <Design.DataContext>
@@ -16,7 +17,8 @@
   <NavigationPage.TopCommandBar>
     <CommandBar
       x:Name="BlogsCommandBar"
-     IsDynamicOverflowEnabled="True">
+      DataContext="{Binding #EditorRoot.DataContext}"
+      IsDynamicOverflowEnabled="True">
       <CommandBar.PrimaryCommands>
  
          <CommandBarButton
@@ -41,9 +43,7 @@
 
          <CommandBarButton
           x:Name="SaveButton"
-          Classes.modified="{Binding IsDraftModified}"
           Command="{Binding SaveCommand}"
-          IsEnabled="{Binding !IsBusy}"
           IsVisible="{Binding IsEditing}"
           Label="Save">
           <CommandBarButton.Icon>
@@ -63,7 +63,7 @@
     </CommandBar>
   </NavigationPage.TopCommandBar>
 
-             <StackPanel>
+  <Grid RowDefinitions="Auto,*,Auto">
  <TextBox
         x:Name="DraftTitleTextBox"
         Grid.Row="0"
@@ -100,5 +100,5 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
-    </StackPanel>
+  </Grid>
 </ContentPage>

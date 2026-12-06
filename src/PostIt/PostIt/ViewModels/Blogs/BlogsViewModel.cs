@@ -11,7 +11,6 @@ using Yavsc.Api.Client;
 using Avalonia.Controls;
 using PostIt.Services;
 using PostIt.ViewModels.Capture;
-using PostIt.Helpers;
 
 namespace PostIt.ViewModels.Blogs;
 
@@ -37,7 +36,7 @@ public partial class BlogsViewModel : BlogsViewModelBase
     {
         SelectedPost = null;
         IsEditing = true;
-        ArticleEditorViewModel vm = new ArticleEditorViewModel();
+        ArticleEditorViewModel vm = new(BlogClient, SettingsModel, postSaved: ApplySavedPost);
         await vm.Push();
     }
 
@@ -46,8 +45,31 @@ public partial class BlogsViewModel : BlogsViewModelBase
     {
         if (SelectedPost is null)
             return;
-        ArticleEditorViewModel vm = SelectedPost.CreateEditor();
+        ArticleEditorViewModel vm = new(BlogClient, SettingsModel, SelectedPost, ApplySavedPost);
         await vm.Push();
+    }
+
+    internal void ApplySavedPost(BlogPostDto savedPost)
+    {
+        var localPost = Posts.FirstOrDefault(post => post.Id == savedPost.Id);
+        if (localPost is null)
+        {
+            Posts.Insert(0, savedPost);
+        }
+        else if (!ReferenceEquals(localPost, savedPost))
+        {
+            var index = Posts.IndexOf(localPost);
+            Posts[index] = savedPost;
+        }
+
+        var filteredPost = FilteredPosts.FirstOrDefault(post => post.Id == savedPost.Id);
+        if (filteredPost is not null)
+            FilteredPosts[FilteredPosts.IndexOf(filteredPost)] = savedPost;
+        else
+            FilteredPosts.Insert(0, savedPost);
+
+        SelectedPost = savedPost;
+        UpdateReader();
     }
 
     [RelayCommand]

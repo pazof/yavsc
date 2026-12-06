@@ -38,6 +38,12 @@
 
 ### Fixed
 
+* [PostIt/Browser] Repli sur l'archive WASM native `Onigwrap` fournie par
+  le paquet lorsque .NET 11 expose une version Emscripten sans binaire
+  correspondant, afin que la cible `net11.0-browser` puisse être liée.
+
+* [PostIt/Blogs] Restore the dedicated blog article editor: bind the editable Markdown document and LiveMarkdown preview to the same source, initialize editor ViewModels with the active API client and settings, persist Save, and highlight it while the draft has modifications.
+
 * [PostIt/Browser] Initialize root navigation before attaching the browser view, and handle roots already attached to the visual tree. Prevent a successful login from closing the authentication modal onto an empty screen; cover immediate attachment and the OIDC login transition with a UI regression.
 
 * [Yavsc.Api/Tests] Preserve the shared SQLite schema while resetting API integration-test data, preventing hosted workers from observing missing `LiveFlow` tables during test-host shutdown.
@@ -467,6 +473,10 @@
 
 ### Fixed
 
+* [PostIt/OIDC] Rétablit une politique durable pour le client `postit`
+  (`offline_access`, jetons JWT, expiration glissante et durée absolue
+  d'un an) et évite le doublon de notification d'erreur lors du rejet
+  d'un ancien refresh token pendant une reconnexion réussie.
 * [Yavsc.Api] Enregistrement des services ASP.NET Identity et des stores
   EF nécessaires à `UserManager<ApplicationUser>` : leur absence
   empêchait l'activation du contrôleur de compte et provoquait une 500.

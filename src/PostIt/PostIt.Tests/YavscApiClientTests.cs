@@ -215,6 +215,39 @@ public class YavscApiClientTests
     }
 
     [Fact]
+    public async Task Scheduled_maintenance_reports_a_permanent_refresh_failure_once()
+    {
+        using var authority = await OIDCStubAuthority.StartAsync();
+        var settings = BuildSettings(authority, "https://api.example.test");
+        var tokensPath = TokensPath();
+        try
+        {
+            await using var original = await LoginAndPersistAsync(settings, authority, tokensPath);
+            var store = new TokenStore(tokensPath);
+            store.Save(store.Load()! with
+            {
+                RefreshToken = "revoked-refresh-token",
+                AccessTokenExpiresAt = DateTimeOffset.UtcNow.AddSeconds(40)
+            });
+            await using var client = new YavscApiClient(settings, store);
+            var changes = new List<string?>();
+            client.SessionChanged += changes.Add;
+
+            client.StartSessionMaintenance();
+
+            var timeout = DateTimeOffset.UtcNow.AddSeconds(5);
+            while (client.HasValidSession && DateTimeOffset.UtcNow < timeout)
+                await Task.Delay(20, TestContext.Current.CancellationToken);
+
+            Assert.False(client.HasValidSession);
+            Assert.Single(changes);
+            Assert.Contains("Session expirée", changes[0]);
+            Assert.DoesNotContain("Renouvellement automatique", changes[0]);
+        }
+        finally { File.Delete(tokensPath); }
+    }
+
+    [Fact]
     public async Task Session_maintenance_does_not_refresh_a_due_token_during_logout()
     {
         using var authority = await OIDCStubAuthority.StartAsync();

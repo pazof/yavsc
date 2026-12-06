@@ -142,6 +142,7 @@ copy-binaries: build_publish_Org build_publish_Blogs build_publish_Api buildCraf
 	BINDIR="$(SLNDIR)/src/PostIt/PostIt.Browser/bin/$(CONFIGURATION)/$(DOTNET_FRAMEWORK)-browser/publish" ; \
 	echo BINDIR: $${BINDIR} ; \
 	sudo cp -a $${BINDIR}/* $(CRAFTSMANDIR) ; \
+	sudo chown -R $(USER_AND_GROUP) $(CRAFTSMANDIR)
 
 $(DESTDIR)/etc/systemd/system/$(APP_INSTALL_PREFIX)yavsc%.service:  generated/$(APP_INSTALL_PREFIX)yavsc%.service
 	sudo cp $^ $@
