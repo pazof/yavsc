@@ -182,7 +182,10 @@
       <ScrollViewer>
 
         <StackPanel Margin="5">
-          <Image Source="{Binding ReaderPhoto}" IsVisible="{Binding ReaderPhoto, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Image
+            x:Name="ReaderPhotoImage"
+            md:AsyncImageLoader.Source="{Binding ReaderPhoto}"
+            IsVisible="{Binding ReaderPhoto, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock
             FontSize="28"
             FontWeight="SemiBold"

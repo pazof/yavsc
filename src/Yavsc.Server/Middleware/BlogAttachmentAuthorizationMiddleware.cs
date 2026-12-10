@@ -76,16 +76,22 @@ public sealed class BlogAttachmentAuthorizationMiddleware
             var authentication = context.RequestServices?.GetService<IAuthenticationService>();
             if (authentication is not null)
             {
-                var cookie = await authentication.AuthenticateAsync(
-                    context, IdentityConstants.ApplicationScheme);
-                if (cookie.Succeeded && cookie.Principal is not null)
+                var bearer = await authentication.AuthenticateAsync(context, "Bearer");
+                if (bearer.Succeeded && bearer.Principal is not null)
                 {
-                    context.User = cookie.Principal;
-                    result = await authorizationService.AuthorizeAsync(
-                        context.User,
-                        post,
-                        new ReadPermission());
+                    context.User = bearer.Principal;
                 }
+                else
+                {
+                    var cookie = await authentication.AuthenticateAsync(
+                        context, IdentityConstants.ApplicationScheme);
+                    if (cookie.Succeeded && cookie.Principal is not null)
+                        context.User = cookie.Principal;
+                }
+                result = await authorizationService.AuthorizeAsync(
+                    context.User,
+                    post,
+                    new ReadPermission());
             }
         }
         

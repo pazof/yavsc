@@ -39,7 +39,7 @@
       "type": "coreclr",
       "request": "launch",
       "program": "${workspaceFolder}/src/PostIt/PostIt.Desktop/bin/Debug/${input:DotnetSdkVersion}/PostIt.Desktop.dll",
-    
+   
     },
     {
       "name": "Android Debug",

@@ -46,6 +46,7 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
         => ui.RunAsync(async () =>
     {
         var client = new ImageTestClient(hasSession: true);
+        client.Settings.BlogsApiUrl = "https://blogs.example.test/api/v1/";
         var vm = CreateViewModel();
         vm.SelectedPost = Post("![photo](https://org.example.test/files/paul/blogs/42/photo.jpg)");
         var page = new BlogsPage(() => client) { DataContext = vm };
@@ -70,6 +71,39 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
                 loaded.TrySetResult();
             await loaded.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             Assert.NotNull(image.Source);
+        }
+        finally
+        {
+            window.Close();
+            await client.DisposeAsync();
+        }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task Reader_cover_photo_uses_blog_attachment_endpoint_and_empty_photo_is_hidden()
+        => ui.RunAsync(async () =>
+    {
+        var client = new ImageTestClient(hasSession: true);
+        client.Settings.BlogsApiUrl = "https://blogs.example.test/api/v1/";
+        var vm = CreateViewModel();
+        var post = Post();
+        post.Photo = "https://org.example.test/files/paul/blogs/42/cover.jpg";
+        vm.SelectedPost = post;
+        var page = new BlogsPage(() => client) { DataContext = vm };
+        var window = new Window { Width = 800, Height = 700, Content = page };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var requested = await client.Requested.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal("https://org.example.test/files/paul/blogs/42/cover.jpg", requested);
+            Assert.True(page.ReaderPhotoImage.IsVisible);
+
+            vm.SelectedPost = Post();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(page.ReaderPhotoImage.IsVisible);
+            Assert.Null(AsyncImageLoader.GetSource(page.ReaderPhotoImage));
         }
         finally
         {

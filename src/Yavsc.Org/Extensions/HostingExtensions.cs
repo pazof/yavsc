@@ -11,6 +11,7 @@ using IdentityServer8.EntityFramework.Services;
 using IdentityServer8.EntityFramework.Stores;
 using IdentityServer8.Stores;
 using IdentityServer8.Validation;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -180,6 +181,15 @@ public static class HostingExtensions
 
         services.AddAuthentication("Bearer")
                  .AddYavscJwtBearer(builder.Configuration);
+        services.PostConfigure<JwtBearerOptions>("Bearer", options =>
+        {
+            var configured = options.TokenValidationParameters.ValidAudiences?.ToHashSet(StringComparer.Ordinal)
+                ?? new HashSet<string>(StringComparer.Ordinal);
+            configured.Add("blogs");
+            configured.Add("api");
+            options.TokenValidationParameters.ValidAudiences = configured;
+            options.Audience = null;
+        });
 
         services.AddTransient<RoleManager<IdentityRole>>();
         services.AddTransient<IRoleStore<IdentityRole>, RoleStore<IdentityRole, ApplicationDbContext>>();

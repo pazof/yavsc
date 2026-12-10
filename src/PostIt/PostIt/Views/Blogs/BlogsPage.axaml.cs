@@ -30,6 +30,7 @@ public partial class BlogsPage : ContentPage
     {
         InitializeComponent();
         var imageLoader = new BlogMarkdownImageLoader(getClient);
+        ConfigureImageLoader(ReaderPhotoImage, imageLoader);
         MarkdownRenderer.NodeHooks.Register<LinkInlineNode>(beforeUpdate: context =>
         {
             if (context.MarkdownObject is not LinkInline { IsImage: true }
@@ -37,15 +38,7 @@ public partial class BlogsPage : ContentPage
                 return;
 
             var image = new Image { Classes = { "Link" } };
-            AsyncImageLoader.SetCache(image, UncachedMarkdownImages.Shared);
-            AsyncImageLoader.SetHandlers(image,
-            [
-                imageLoader,
-                LocalFileAsyncImageLoaderHandler.Shared,
-                AvaloniaResourceAsyncImageLoaderHandler.Shared,
-                DataUrlAsyncImageLoaderHandler.Shared,
-                RawAsyncImageLoaderHandler.Shared
-            ]);
+            ConfigureImageLoader(image, imageLoader);
             link.Image = image;
         });
         AddHandler(InputElement.GotFocusEvent, (_, _) => QueueLayoutUpdate(), RoutingStrategies.Bubble);
@@ -55,6 +48,19 @@ public partial class BlogsPage : ContentPage
         {
             UpdateResponsiveLayout();
         });
+    }
+
+    private static void ConfigureImageLoader(Image image, AsyncImageLoaderHandler imageLoader)
+    {
+        AsyncImageLoader.SetCache(image, UncachedMarkdownImages.Shared);
+        AsyncImageLoader.SetHandlers(image,
+        [
+            imageLoader,
+            LocalFileAsyncImageLoaderHandler.Shared,
+            AvaloniaResourceAsyncImageLoaderHandler.Shared,
+            DataUrlAsyncImageLoaderHandler.Shared,
+            RawAsyncImageLoaderHandler.Shared
+        ]);
     }
 
     private void QueueLayoutUpdate()

@@ -38,12 +38,31 @@ public partial class BlogsViewModelBase : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ReaderArticle))]
     [NotifyPropertyChangedFor(nameof(ReaderAuthor))]
+    [NotifyPropertyChangedFor(nameof(ReaderPhoto))]
     public partial BlogPostDto? SelectedPost { get; set; }
 
     public string ReaderArticle => SelectedPost?.Article ?? string.Empty;
     public string ReaderAuthor => SelectedPost?.Author?.UserName ?? string.Empty;
     public string ReaderTitle => SelectedPost?.Title ?? string.Empty;
-    public string ReaderPhoto => SelectedPost?.Photo ?? string.Empty;
+    public string? ReaderPhoto
+    {
+        get
+        {
+            var photo = SelectedPost?.Photo;
+            if (string.IsNullOrWhiteSpace(photo)) return null;
+            try
+            {
+                return BlogResourceService.Resolve(
+                    photo,
+                    SettingsModel.Authentication.Authority,
+                    ReaderAuthor).AbsoluteUri;
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or UriFormatException)
+            {
+                return null;
+            }
+        }
+    }
     public DateTime? ReaderDateModified => SelectedPost?.DateModified;
 
     [ObservableProperty]
@@ -93,6 +112,7 @@ public partial class BlogsViewModelBase : ViewModelBase
         OnPropertyChanged(nameof(ReaderArticle));
         OnPropertyChanged(nameof(ReaderAuthor));
         OnPropertyChanged(nameof(ReaderTitle));
+        OnPropertyChanged(nameof(ReaderPhoto));
         OnPropertyChanged(nameof(ReaderDateModified));
     }
 
