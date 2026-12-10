@@ -22,6 +22,7 @@ public sealed class PodcastObsTests : IAsyncDisposable
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(Path.GetTempPath(), "yavsc-srt-" + Guid.NewGuid().ToString("N"));
+    private readonly string ffmpegPath = FindSrtFfmpeg();
     private readonly SqliteConnection connection;
     private readonly ServiceProvider provider;
     private readonly PodcastObsOptions settings = new()
@@ -48,7 +49,11 @@ public sealed class PodcastObsTests : IAsyncDisposable
         services.AddDbContext<ApplicationDbContext>(o => o.UseSqlite(connectionString));
         services.AddSingleton<TimeProvider>(clock);
         services.AddSingleton<IOptions<PodcastObsOptions>>(Options.Create(settings));
-        services.AddSingleton<IOptions<PodcastOptions>>(Options.Create(new PodcastOptions { RootPath = root }));
+        services.AddSingleton<IOptions<PodcastOptions>>(Options.Create(new PodcastOptions
+        {
+            RootPath = root,
+            FfmpegPath = ffmpegPath
+        }));
         services.AddSingleton<IOptions<ResourceUsageOptions>>(Options.Create(new ResourceUsageOptions()));
         services.AddSingleton<ILiveProcessor, LiveProcessor>();
         services.AddScoped<IPodcastScheduleService, PodcastScheduleService>();
@@ -370,11 +375,40 @@ public sealed class PodcastObsTests : IAsyncDisposable
         }
     }
 
-    private static Process Publisher(string url) => StartProcess("ffmpeg",
+    private Process Publisher(string url) => StartProcess(ffmpegPath,
         "-nostdin", "-hide_banner", "-loglevel", "error", "-re",
         "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10", "-re", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
         "-t", "12", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "ultrafast", "-g", "20",
         "-c:a", "aac", "-f", "mpegts", url + "&timeout=3000000");
+
+    private static string FindSrtFfmpeg()
+    {
+        var candidates = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Select(directory => Path.Combine(directory, OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg"))
+            .Prepend("/usr/bin/ffmpeg")
+            .Distinct(StringComparer.Ordinal)
+            .Where(File.Exists);
+        foreach (var candidate in candidates)
+        {
+            try
+            {
+                using var process = StartProcess(candidate, "-hide_banner", "-protocols");
+                var output = process.StandardOutput.ReadToEnd();
+                process.WaitForExit();
+                if (process.ExitCode == 0 && output.Split('\n', StringSplitOptions.TrimEntries)
+                    .Contains("srt", StringComparer.Ordinal))
+                {
+                    return candidate;
+                }
+            }
+            catch (Exception) when (File.Exists(candidate))
+            {
+            }
+        }
+
+        throw new InvalidOperationException("Les tests OBS nécessitent FFmpeg avec le protocole SRT.");
+    }
 
     private static int FreePort()
     {

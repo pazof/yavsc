@@ -23,7 +23,7 @@ brutal_clean:
 src/Yavsc/bin/output/wwwroot:
 	dotnet --project src/Yavsc.Org/Yavsc.Org.csproj publish
 
-test:
+test: clean-test-results
 	ASPNETCORE_ENVIRONMENT=Development \
 	TESTINGPLATFORM_EXITCODE_IGNORE="110" \
 	dotnet test yavsc.sln \
@@ -32,7 +32,7 @@ test:
 	--results-directory "test-reports" \
 	$(UNITTESTEXTRA) || EXITCODE=$$? && echo "🗱💻 Tests failed, exited with code $$EXITCODE";
 
-test-postit:
+test-postit: 
 	ASPNETCORE_ENVIRONMENT=Development \
 	TESTINGPLATFORM_EXITCODE_IGNORE="110" \
 	dotnet test \

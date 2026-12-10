@@ -10,14 +10,14 @@
       "rollForward": false
     },
     "gitversion.tool": {
-      "version": "6.8.2",
+      "version": "7.0.1",
       "commands": [
         "dotnet-gitversion"
       ],
       "rollForward": false
     },
     "dotnet-ef": {
-      "version": "10.0.13",
+      "version": "11.0.1",
       "commands": [
         "dotnet-ef"
       ],

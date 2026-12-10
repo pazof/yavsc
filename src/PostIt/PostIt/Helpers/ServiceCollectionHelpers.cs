@@ -12,7 +12,6 @@ using PostIt.Views.Chat;
 using PostIt.Views.Commands;
 using PostIt.Views.Video;
 using Yavsc.Api.Client;
-using Yavsc.Views.Blogs;
 
 namespace PostIt.Helpers;
 

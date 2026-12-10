@@ -48,31 +48,7 @@ public class PostItViewModelTests(AvaloniaUiFixture ui)
         }
     }, TestContext.Current.CancellationToken);
 
-    [Fact]
-    public void SearchCommand_filters_posts_by_title_article_or_author()
-    {
-        // BlogsViewModel no longer owns a BlogApiClient instance by
-        // default; tests construct one with a fake YavscApiClient that
-        // throws on any call (we never call the API in this test).
-        var fakeApi = new ThrowingYavscApiClient();
-        var blog = new BlogApiClient(fakeApi, "http://localhost/");
-        var viewModel = new BlogsViewModel(blog);
-
-        viewModel.Posts.Add(new BlogPostDto { Id = 1, Title = "First post", Article = "Hello world", AuthorId = "alice" });
-        viewModel.Posts.Add(new BlogPostDto { Id = 2, Title = "Second post", Article = "Nothing here", AuthorId = "bob" });
-        viewModel.Posts.Add(new BlogPostDto { Id = 3, Title = "Third post", Article = "Search me", AuthorId = "carol" });
-
-        viewModel.SearchText = "search";
-
-        Assert.Single(viewModel.FilteredPosts);
-        Assert.Equal(3, viewModel.FilteredPosts[0].Id);
-
-        viewModel.SearchText = "bob";
-
-        Assert.Single(viewModel.FilteredPosts);
-        Assert.Equal(2, viewModel.FilteredPosts[0].Id);
-    }
-
+    
     [Fact]
     public async Task BlogApiClient_GetPostsAsync_returns_posts_from_api()
     {

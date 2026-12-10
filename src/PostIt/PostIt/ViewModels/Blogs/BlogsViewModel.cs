@@ -365,14 +365,14 @@ public partial class BlogsViewModel : BlogsViewModelBase
     /// (Settings, BlogApiClient) overload below.
     /// </summary>
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
-    public BlogsViewModel(BlogApiClient blogClient, Settings? settings = null, IServiceProvider? services = null,
+    public BlogsViewModel(BlogApiClient blogClient, Settings settings, IServiceProvider? services = null,
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
 #pragma warning disable CS8604 // Possible null reference argument.
         BlogResourceService? resources = null): base(blogClient, settings, "Blogs, l'index")
 #pragma warning restore CS8604 // Possible null reference argument.
     {
         WindowTitle = "Blog";
-        SettingsModel = new Settings();
+        SettingsModel = settings;
         Services = services;
         _resources = resources ?? new BlogResourceService();
         Init(settings);

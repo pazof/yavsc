@@ -32,7 +32,7 @@ public static class CLIOptionHandler
         }
         if (configFile != null)
         {
-            App.UseConfigFileWhenLoading(configFile);
+            App.UseConfigFile(configFile);
         }
         if (liveMode)
         {

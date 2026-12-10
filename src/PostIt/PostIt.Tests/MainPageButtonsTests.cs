@@ -124,7 +124,8 @@ public class MainPageButtonsTests(AvaloniaUiFixture ui)
         // suite to avoid side effects from App.BuildServices() (real
         // token-store wiring).
         var services = new ServiceCollection();
-        services.AddSingleton(new Settings());
+        var settings = new Settings();
+        services.AddSingleton(settings);
         services.AddSingleton(circle);
         services.AddSingleton(acl);
         services.AddTransient<SignaturePageViewModel>();
@@ -132,7 +133,7 @@ public class MainPageButtonsTests(AvaloniaUiFixture ui)
         services.AddTransient<SignaturePage>();
         services.AddTransient<CirclesPage>();
         services.AddTransient<PostAclDialog>();
-        var vm = new BlogsViewModel(blog, services: services.BuildServiceProvider());
+        var vm = new BlogsViewModel(blog, settings, services.BuildServiceProvider());
         if (selectedPost is not null) vm.SelectedPost = selectedPost;
         return vm;
     }

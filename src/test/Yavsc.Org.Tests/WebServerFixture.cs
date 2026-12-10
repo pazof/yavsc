@@ -238,6 +238,11 @@ public sealed class WebServerFixture : WebHostFixture
         {
             AddAuthorizedClient(scope, TestClientId, TestClientSecret);
         }
+        else
+        {
+            EnsureAuthorizedClientScopes(configDb, TestClientId);
+        }
+        EnsureTestApiScope(configDb);
 
         // EnsureDefaultApplicationScopes seeds the standard identity
         // resources (openid, profile) once at host startup, but a
@@ -318,17 +323,7 @@ public sealed class WebServerFixture : WebHostFixture
         configDb.Set<Client>().Add(testingClient);
         configDb.SaveChanges();
 
-        var apiScope = new IdentityServer8.EntityFramework.Entities.ApiScope
-        {
-            Name = "test",
-            DisplayName = "Test Scope",
-            Description = "Scope for testing",
-            Enabled = true,
-            Required = false,
-            ShowInDiscoveryDocument = true,
-            Emphasize = false
-        };
-        configDb.Set<IdentityServer8.EntityFramework.Entities.ApiScope>().Add(apiScope);
+        EnsureTestApiScope(configDb);
 
         ClientSecret secret = new ClientSecret
         {
@@ -348,30 +343,70 @@ public sealed class WebServerFixture : WebHostFixture
             ClientId = testingClient.Id,
             GrantType = "password"
         });
-        configDb.Set<ClientScope>().Add(new ClientScope
-        {
-            ClientId = testingClient.Id,
-            Scope = "test"
-        });
-        // Allow the identity scopes so a resource-owner-password token
-        // can request "openid profile" and trigger ProfileService to
-        // emit the "name" claim (user.UserName). Without profile in the
-        // client's AllowedScopes, IdentityServer strips the scope from
-        // the request and the access_token carries no "name" — the
-        // regression that left GetUserName() / the MyFiles upload root
-        // null. Additive only: existing tests request "test" alone.
-        configDb.Set<ClientScope>().Add(new ClientScope
-        {
-            ClientId = testingClient.Id,
-            Scope = "openid"
-        });
-        configDb.Set<ClientScope>().Add(new ClientScope
-        {
-            ClientId = testingClient.Id,
-            Scope = "profile"
-        });
-
         configDb.SaveChanges();
+        EnsureAuthorizedClientScopes(configDb, testingClient.ClientId);
+    }
+
+    private static void EnsureAuthorizedClientScopes(
+        IdentityServer8.EntityFramework.DbContexts.ConfigurationDbContext configDb,
+        string clientId)
+    {
+        var client = configDb.Set<Client>().Single(c => c.ClientId == clientId);
+        foreach (var scope in new[] { "test", "openid", "profile" })
+        {
+            if (!configDb.Set<ClientScope>().Any(s => s.ClientId == client.Id && s.Scope == scope))
+                configDb.Set<ClientScope>().Add(new ClientScope { ClientId = client.Id, Scope = scope });
+        }
+        configDb.SaveChanges();
+    }
+
+    private static void EnsureTestApiScope(
+        IdentityServer8.EntityFramework.DbContexts.ConfigurationDbContext configDb)
+    {
+        var apiScope = configDb.Set<IdentityServer8.EntityFramework.Entities.ApiScope>()
+            .SingleOrDefault(s => s.Name == "test");
+        if (apiScope is null)
+        {
+            configDb.Set<IdentityServer8.EntityFramework.Entities.ApiScope>().Add(
+                new IdentityServer8.EntityFramework.Entities.ApiScope
+                {
+                    Name = "test",
+                    DisplayName = "Test Scope",
+                    Description = "Scope for testing",
+                    Enabled = true,
+                    Required = false,
+                    ShowInDiscoveryDocument = true,
+                    Emphasize = false
+                });
+            configDb.SaveChanges();
+        }
+
+        var apiResource = configDb.Set<IdentityServer8.EntityFramework.Entities.ApiResource>()
+            .SingleOrDefault(r => r.Name == "testapi");
+        if (apiResource is null)
+        {
+            apiResource = new IdentityServer8.EntityFramework.Entities.ApiResource
+            {
+                Name = "testapi",
+                DisplayName = "Test API",
+                Enabled = true,
+                Created = DateTime.UtcNow
+            };
+            configDb.Set<IdentityServer8.EntityFramework.Entities.ApiResource>().Add(apiResource);
+            configDb.SaveChanges();
+        }
+
+        if (!configDb.Set<ApiResourceScope>().Any(s =>
+                s.ApiResourceId == apiResource.Id && s.Scope == "test"))
+        {
+            configDb.Set<ApiResourceScope>().Add(new ApiResourceScope
+            {
+                ApiResourceId = apiResource.Id,
+                ApiResource = apiResource,
+                Scope = "test"
+            });
+            configDb.SaveChanges();
+        }
     }
 
     public void EnsureUser(string testingUserName, string password, string email, IServiceScope scope)

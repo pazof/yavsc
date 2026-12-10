@@ -43,6 +43,7 @@ public partial class BlogsViewModelBase : ViewModelBase
     public string ReaderArticle => SelectedPost?.Article ?? string.Empty;
     public string ReaderAuthor => SelectedPost?.Author?.UserName ?? string.Empty;
     public string ReaderTitle => SelectedPost?.Title ?? string.Empty;
+    public string ReaderPhoto => SelectedPost?.Photo ?? string.Empty;
     public DateTime? ReaderDateModified => SelectedPost?.DateModified;
 
     [ObservableProperty]

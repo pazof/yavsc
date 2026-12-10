@@ -384,7 +384,7 @@ public partial class App : Application, ILiveView, IVMPusherApp
         await View!.NavRoot.PopAsync();
     }
 
-    internal static void UseConfigFileWhenLoading(string configFile)
+    internal static void UseConfigFile(string configFile)
     {
         CliConfigFileSpecification = configFile;
     }

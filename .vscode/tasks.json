@@ -96,6 +96,7 @@
       "label": "build-web-yavsc-org",
       "type": "process",
       "problemMatcher": ["$msCompile"],
+       
       "command": "dotnet",
       "args": ["build"],
       "options": {
@@ -123,7 +124,7 @@
     {
       "label": "dotnet: build-postit-desktop",
       "type": "process",
-      "problemMatcher": "$msCompile",
+      "problemMatcher": ["$msCompile"],
       "isBuildCommand": true,
       "isTestCommand": false,
       "isBackground": true,
@@ -150,7 +151,7 @@
       },
       "group": {
         "kind": "build"
-      },
+      }
     }
   ]
 }

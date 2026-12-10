@@ -1,17 +1,49 @@
 {
   "Authentication": {
-    "ClientId": "postit",
     "Authority": "https://yavsc.pschneider.fr",
+    "ClientId": "postit",
     "Scopes": [
-      "openid",
-      "profile",
-      "offline_access",
       "blogs",
       "api"
     ],
     "RedirectUri": "postit://callback"
   },
-  "DarkMode": false,
-  "ApiUrl": "https://api.pschneider.fr/api/v1/"
-
+  "DarkMode": true,
+  "BlogsApiUrl": "https://blogs.pschneider.fr/api/v1/",
+  "ApiUrl": "https://api.pschneider.fr/api/v1/",
+  "SearchText": "",
+  "ShowPreview": false,
+  "ProviderOngoingRequestsSortOption": "",
+  "PodcastDefaultTitle": "Le chant des marais",
+  "PodcastCameras": [
+    {
+      "Name": "Cam\u00E9ra (/dev/video0)",
+      "Value": "/dev/video0"
+    }
+  ],
+  "PodcastMicrophones": [
+    {
+      "Name": "Sans microphone",
+      "Value": ""
+    },
+    {
+      "Name": "Microphone par defaut (PulseAudio)",
+      "Value": "default"
+    }
+  ],
+  "PodcastCameraId": "/dev/video0",
+  "PodcastMicrophoneId": "default",
+  "PodcastKeepScreenOn": false,
+  "PodcastBlurBackground": false,
+  "LanCallAddress": null,
+  "AndroidKeepChatConnected": false,
+  "ShareExceptionReports": true,
+  "ChatRoomsByAccount": {
+    "1E801AB5E07C3365EDFE78054C60FB3A13A84182A65DDCC7F85DBE3F8B5D142D": [
+      "General"
+    ]
+  },
+  "SelectedLanguage": "fr-FR",
+  "SaveCommand": {},
+  "ApplyCommand": {}
 }

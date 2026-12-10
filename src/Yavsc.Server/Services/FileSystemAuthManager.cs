@@ -49,6 +49,45 @@ namespace Yavsc.Services
         /// <returns></returns>
         public FileAccessRight GetFilePathAccess(ClaimsPrincipal clientUser, string providerUserFilePath)
         {
+            var pathSegments = providerUserFilePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (pathSegments.Length >= 4
+                && string.Equals(pathSegments[1], "blogs", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!long.TryParse(pathSegments[2], out var postId))
+                    return FileAccessRight.None;
+
+                var owner = Uri.UnescapeDataString(pathSegments[0]);
+                var filePath = Uri.UnescapeDataString(string.Join('/', pathSegments.Skip(3)));
+                var post = _dbContext.BlogAttachedFiles
+                    .Where(a => a.PostId == postId
+                        && a.Post.Author.UserName == owner
+                        && a.File.Path == filePath)
+                    .Select(a => a.Post)
+                    .FirstOrDefault();
+                if (post is null)
+                    return FileAccessRight.None;
+
+                if (post.AuthorId == clientUser.GetUserId())
+                    return FileAccessRight.Read | FileAccessRight.Write;
+
+                if (_dbContext.blogSpotPublications.Any(p => p.PostId == postId)
+                    || clientUser.IsInMsRole("Administrator"))
+                {
+                    return FileAccessRight.Read;
+                }
+
+                var userId = clientUser.GetUserId();
+                if (!string.IsNullOrEmpty(userId)
+                    && _dbContext.CircleAuthorizationToBlogPost.Any(a =>
+                        a.BlogPostId == postId
+                        && _dbContext.CircleMembers.Any(m =>
+                            m.CircleId == a.CircleId && m.MemberId == userId)))
+                {
+                    return FileAccessRight.Read;
+                }
+
+                return FileAccessRight.None;
+            }
 
             var clientUserName = clientUser.GetUserName();
             FileInfo fi = new FileInfo(
@@ -58,14 +97,28 @@ namespace Yavsc.Services
             {
                 return FileAccessRight.Read | FileAccessRight.Write;
             }
-            var providerUserName = providerUserFilePath.Split('/')[0];
+            var providerUserName = pathSegments.FirstOrDefault() ?? string.Empty;
 
             ruleSetParser.Reset();
             var cuserid = clientUser.GetUserId();
 
-            var providerUserId = _dbContext.Users.SingleOrDefault(u => u.UserName == providerUserName).Id;
-
+            var providerUserId = _dbContext.Users.SingleOrDefault(u => u.UserName == providerUserName)?.Id;
             if (string.IsNullOrEmpty(providerUserId)) return FileAccessRight.None;
+
+            var fileRules = _dbContext.CircleAuthorizationToFile
+                .Where(a => a.OwnerId == providerUserId && a.Path == providerUserFilePath)
+                .ToList();
+            if (fileRules.Count > 0)
+            {
+                if (string.IsNullOrEmpty(cuserid))
+                    return FileAccessRight.None;
+
+                return fileRules
+                    .Where(a => _dbContext.CircleMembers.Any(m =>
+                        m.CircleId == a.CircleId && m.MemberId == cuserid))
+                    .Select(a => a.Access)
+                    .Aggregate(FileAccessRight.None, (current, access) => current | access);
+            }
 
             var circles = _dbContext.Circle.Include(mb => mb.Members).Where(c => c.OwnerId == providerUserId).ToArray();
             foreach (var circle in circles)
@@ -99,7 +152,14 @@ namespace Yavsc.Services
 
         public void SetAccess(long circleId, string normalizedFullPath, FileAccessRight access)
         {
-            var providerUserName = normalizedFullPath.Split('/')[0];
+            var pathSegments = normalizedFullPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (pathSegments.Length >= 2
+                && string.Equals(pathSegments[1], "blogs", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            var providerUserName = pathSegments.FirstOrDefault() ?? string.Empty;
             var providerUserId = _dbContext.Users.SingleOrDefault(u => u.UserName == providerUserName)?.Id;
 
             if (string.IsNullOrEmpty(providerUserId))

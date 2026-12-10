@@ -1,6 +1,6 @@
 {
   "Authentication": {
-    "Authority": "https://yavsc.pschneider.fr",
+    "Authority": "https://localhost:5001",
     "ClientId": "postit",
     "Scopes": [
       "blogs",

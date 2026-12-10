@@ -1,9 +1,15 @@
+using System;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
+using LiveMarkdown.Avalonia;
+using Markdig.Syntax.Inlines;
+using Microsoft.Extensions.DependencyInjection;
+using PostIt.Services;
 
 namespace PostIt.Views.Blogs;
 
@@ -15,9 +21,33 @@ public partial class BlogsPage : ContentPage
     private bool? _isWideLayout;
     private bool? _isCompactEditor;
 
-    public BlogsPage()
+    public BlogsPage() : this(() =>
+        (Application.Current as App)?.ServiceProvider?.GetService<YavscApiClient>())
+    {
+    }
+
+    internal BlogsPage(Func<YavscApiClient?> getClient)
     {
         InitializeComponent();
+        var imageLoader = new BlogMarkdownImageLoader(getClient);
+        MarkdownRenderer.NodeHooks.Register<LinkInlineNode>(beforeUpdate: context =>
+        {
+            if (context.MarkdownObject is not LinkInline { IsImage: true }
+                || context.Node.Inline is not Link link || link.Image is not null)
+                return;
+
+            var image = new Image { Classes = { "Link" } };
+            AsyncImageLoader.SetCache(image, UncachedMarkdownImages.Shared);
+            AsyncImageLoader.SetHandlers(image,
+            [
+                imageLoader,
+                LocalFileAsyncImageLoaderHandler.Shared,
+                AvaloniaResourceAsyncImageLoaderHandler.Shared,
+                DataUrlAsyncImageLoaderHandler.Shared,
+                RawAsyncImageLoaderHandler.Shared
+            ]);
+            link.Image = image;
+        });
         AddHandler(InputElement.GotFocusEvent, (_, _) => QueueLayoutUpdate(), RoutingStrategies.Bubble);
         AddHandler(InputElement.LostFocusEvent, (_, _) => QueueLayoutUpdate(), RoutingStrategies.Bubble);
         SizeChanged += (_, _) =>

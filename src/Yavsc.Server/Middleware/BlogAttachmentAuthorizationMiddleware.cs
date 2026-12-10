@@ -1,6 +1,9 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Yavsc.Models;
 using Yavsc.ViewModels.Auth;
 
@@ -31,12 +34,23 @@ public sealed class BlogAttachmentAuthorizationMiddleware
             return;
         }
 
-        if (!context.Request.Path.StartsWithSegments(
-                Constants.UserFilesPath,
-                out var relativePath)
-            || !TryParseAttachmentPath(relativePath, out var owner, out var postId, out var filePath))
+        if (!context.Request.Path.StartsWithSegments(Constants.UserFilesPath, out var relativePath))
         {
             await _next(context);
+            return;
+        }
+
+        var segments = relativePath.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments is null || segments.Length < 2
+            || !string.Equals(segments[1], "blogs", StringComparison.OrdinalIgnoreCase))
+        {
+            await _next(context);
+            return;
+        }
+ 
+        if (!TryParseAttachmentPath(relativePath, out var owner, out var postId, out var filePath))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
         }
 
@@ -57,6 +71,24 @@ public sealed class BlogAttachmentAuthorizationMiddleware
             context.User,
             post,
             new ReadPermission());
+        if (!result.Succeeded && context.User.Identity?.IsAuthenticated != true)
+        {
+            var authentication = context.RequestServices?.GetService<IAuthenticationService>();
+            if (authentication is not null)
+            {
+                var cookie = await authentication.AuthenticateAsync(
+                    context, IdentityConstants.ApplicationScheme);
+                if (cookie.Succeeded && cookie.Principal is not null)
+                {
+                    context.User = cookie.Principal;
+                    result = await authorizationService.AuthorizeAsync(
+                        context.User,
+                        post,
+                        new ReadPermission());
+                }
+            }
+        }
+        
         if (!result.Succeeded)
         {
             context.Response.StatusCode = context.User.Identity?.IsAuthenticated == true
@@ -64,6 +96,11 @@ public sealed class BlogAttachmentAuthorizationMiddleware
                 : StatusCodes.Status401Unauthorized;
             return;
         }
+
+        var isPublished = await dbContext.blogSpotPublications
+            .AnyAsync(p => p.PostId == post.Id, context.RequestAborted);
+        if (!isPublished)
+            context.Response.Headers.CacheControl = "private, no-store";
 
         await _next(context);
     }

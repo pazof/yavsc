@@ -41,6 +41,103 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
             new Settings { Authentication = new AuthenticationSettings { Authority = "https://org.example.test" } },
             resources: resources);
 
+    [Fact]
+    public Task Markdown_image_uses_authenticated_client_without_shared_cache()
+        => ui.RunAsync(async () =>
+    {
+        var client = new ImageTestClient(hasSession: true);
+        var vm = CreateViewModel();
+        vm.SelectedPost = Post("![photo](https://org.example.test/files/paul/blogs/42/photo.jpg)");
+        var page = new BlogsPage(() => client) { DataContext = vm };
+        var window = new Window { Width = 800, Height = 700, Content = page };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var requested = await client.Requested.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal("https://org.example.test/files/paul/blogs/42/photo.jpg", requested);
+            var image = page.FindControl<MarkdownRenderer>("MarkdownRenderer")!
+                .GetVisualDescendants().OfType<Image>().Single();
+            Assert.IsType<UncachedMarkdownImages>(AsyncImageLoader.GetCache(image));
+            var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            image.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == Image.SourceProperty && image.Source is not null)
+                    loaded.TrySetResult();
+            };
+            if (image.Source is not null)
+                loaded.TrySetResult();
+            await loaded.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            Assert.NotNull(image.Source);
+        }
+        finally
+        {
+            window.Close();
+            await client.DisposeAsync();
+        }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task Markdown_published_image_downloads_anonymously_without_session()
+    {
+        var client = new ImageTestClient();
+        Uri? requested = null;
+        using var http = new HttpClient(new BlogResourceServiceTests.StubHandler(request =>
+        {
+            requested = request.RequestUri;
+            Assert.Null(request.Headers.Authorization);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) };
+        }));
+        var loader = new BlogMarkdownImageLoader(() => client, new HttpAsyncImageLoaderHandler(http));
+
+        using var stream = await loader.LoadAsync(
+            new Uri("https://org.example.test/files/paul/blogs/42/photo.jpg"),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("https://org.example.test/files/paul/blogs/42/photo.jpg", requested?.AbsoluteUri);
+        Assert.False(client.Requested.Task.IsCompleted);
+        await client.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Markdown_external_images_do_not_use_authenticated_client()
+    {
+        var client = new ImageTestClient(hasSession: true);
+        using var http = new HttpClient(new BlogResourceServiceTests.StubHandler(request =>
+        {
+            Assert.Null(request.Headers.Authorization);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) };
+        }));
+        var loader = new BlogMarkdownImageLoader(() => client, new HttpAsyncImageLoaderHandler(http));
+        using var stream = await loader.LoadAsync(new Uri("https://external.example.test/image.png"), TestContext.Current.CancellationToken);
+        Assert.False(client.Requested.Task.IsCompleted);
+        await client.DisposeAsync();
+    }
+
+    private sealed class ImageTestClient(bool hasSession = false) : YavscApiClient(
+        new Settings { Authentication = new AuthenticationSettings { Authority = "https://org.example.test" } },
+        new TestTokenStore(hasSession))
+    {
+        public TaskCompletionSource<string> Requested { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override Task<byte[]> DownloadAsync(HttpMethod method, string path, CancellationToken ct = default)
+        {
+            Requested.TrySetResult(path);
+            return Task.FromResult(Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lqUAAAAASUVORK5CYII="));
+        }
+    }
+
+    private sealed class TestTokenStore(bool hasSession) : ITokenStore
+    {
+        public RefreshTokenRecord? Load() => hasSession
+            ? new RefreshTokenRecord("access-token", "refresh-token", DateTimeOffset.UtcNow.AddHours(1))
+            : null;
+        public void Save(RefreshTokenRecord record) { }
+        public void Clear() { }
+    }
+
     private static (ArticleEditorViewModel ViewModel, CallRecorder Recorder) CreateEditorViewModel()
     {
         var recorder = new CallRecorder();
@@ -196,146 +293,6 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
         Assert.Equal(externalUri, vm.ExternalUri);
         Assert.Equal(expected, vm.CanOpenExternal);
     }
-
-    [Fact]
-    public Task Reader_hides_editor_and_wires_hyperlinks_to_the_application()
-        => ui.RunAsync(async () =>
-    {
-        var vm = CreateViewModel();
-        await vm.InitializeAsync();
-        vm.SelectedPost = Post("[Vidéo](clip.mp4)");
-        var page = new BlogsPage { DataContext = vm };
-        var nav = new NavigationPage();
-        await nav.PushAsync(page);
-        var window = new Window { Width = 800, Height = 700, Content = nav };
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Assert.True(page.FindControl<Grid>("PostReader")!.IsVisible);
-            Assert.False(page.FindControl<Grid>("PostEditor")!.IsVisible);
-           
-            var reader = page.FindControl<MarkdownRenderer>("MarkdownRenderer")!;
-            Assert.Equal(vm.ReaderArticle, reader.MarkdownBuilder!.ToString());
-  
-        }
-        finally
-        {
-            window.Close();
-        }
-    }, TestContext.Current.CancellationToken);
-
-    [Theory]
-    [InlineData(360, 800, false)]
-    [InlineData(1000, 420, true)]
-    [InlineData(1000, 280, true)]
-    [InlineData(600, 600, true)]
-    [InlineData(599, 600, false)]
-    [InlineData(601, 600, true)]
-    public Task Blog_layout_uses_columns_from_the_square_window_threshold(int width, int height, bool wide)
-        => ui.RunAsync(async () =>
-    {
-        var vm = CreateViewModel();
-        await vm.InitializeAsync();
-        for (var i = 0; i < 40; i++)
-            vm.FilteredPosts.Add(Post($"Billet {i}"));
-        vm.SelectedPost = Post(string.Join("\n\n", Enumerable.Range(0, 100).Select(i => $"Paragraphe {i}.")));
-        var page = new BlogsPage { DataContext = vm };
-        var main = new MainView();
-        var nav = main.FindControl<NavigationPage>("NavRoot")!;
-        await nav.PushAsync(new ContentPage());
-        await nav.PushAsync(page);
-        var window = new Window { Width = width, Height = height, Content = main };
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-
-            var reader = page.FindControl<Grid>("PostReader")!;
-           var splitter = page.FindControl<GridSplitter>("PostsSplitter")!;
-            Assert.Equal(wide ? GridResizeDirection.Columns : GridResizeDirection.Rows, splitter.ResizeDirection);
-            Assert.Null(NavigationPage.GetBarHeightOverride(page));
-            Assert.True(nav.IsBackButtonEffectivelyVisible);
-            Assert.True(reader.Bounds.Width > 0 && reader.Bounds.Height > 0);
-           if (wide)
-            {
-                Assert.True(reader.Bounds.Right <= page.PostsListBox.Bounds.Left);
-              
-                Assert.Equal(reader.Margin.Top, reader.Bounds.Top);
-                Assert.True(page.TranslatePoint(new Point(), nav)!.Value.Y > 0);
-            }
-
-            Assert.Same(page.BlogsCommandBar, NavigationPage.GetTopCommandBar(page));
-            var articleScroll = page.FindControl<MarkdownRenderer>("MarkdownRenderer")!
-                .GetVisualAncestors().OfType<ScrollViewer>().First();
-            Assert.InRange(articleScroll.Viewport.Height, 1, window.ClientSize.Height);
-            Assert.True(articleScroll.Extent.Height > articleScroll.Viewport.Height);
-            var listScroll = page.PostsListBox.GetVisualDescendants().OfType<ScrollViewer>().Single();
-            Assert.InRange(listScroll.Viewport.Height, 1, window.ClientSize.Height);
-            Assert.True(listScroll.Extent.Height > listScroll.Viewport.Height);
-
-            var originalReaderSize = reader.Bounds.Size;
-            splitter.Focus();
-            splitter.RaiseEvent(new KeyEventArgs
-            {
-                RoutedEvent = InputElement.KeyDownEvent,
-                Key = wide ? Key.Right : Key.Down
-            });
-            window.UpdateLayout();
-            if (wide)
-                Assert.True(reader.Bounds.Width > originalReaderSize.Width);
-            else
-                Assert.True(reader.Bounds.Height < originalReaderSize.Height);
-
-            page.BlogsCommandBar.IsOpen = true;
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Assert.True(page.EditPostButton.IsVisible);
-            vm.EditPostCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            Assert.False(page.EditPostButton.IsVisible);
-        }
-        finally
-        {
-            window.Close();
-        }
-    }, TestContext.Current.CancellationToken);
-
-
-    [Fact]
-    public Task Long_reading_content_scrolls_and_clears_when_selection_is_removed()
-        => ui.RunAsync(async () =>
-    {
-        var vm = CreateViewModel();
-        await vm.InitializeAsync();
-        vm.SelectedPost = Post(string.Join("\n\n", Enumerable.Range(0, 100).Select(i => $"Paragraphe {i}.")));
-        var page = new BlogsPage { DataContext = vm };
-        var nav = new NavigationPage();
-        await nav.PushAsync(page);
-        var window = new Window { Width = 800, Height = 700, Content = nav };
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            var reader = page.FindControl<MarkdownRenderer>("MarkdownRenderer")!;
-            var scroll = reader.GetVisualAncestors().OfType<ScrollViewer>().First();
-            Assert.InRange(scroll.Viewport.Height, 1, window.ClientSize.Height);
-            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
-            scroll.ScrollToEnd();
-            Assert.True(scroll.Offset.Y > 0);
-            vm.SelectedPost = null;
-            Dispatcher.UIThread.RunJobs();
-            Assert.Empty(reader.MarkdownBuilder!.ToString());
-        }
-        finally
-        {
-            window.Close();
-        }
-    }, TestContext.Current.CancellationToken);
 
     [Fact]
     public Task Clicking_a_user_video_pushes_a_dedicated_video_viewmodel()

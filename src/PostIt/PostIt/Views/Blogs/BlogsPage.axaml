@@ -171,8 +171,6 @@
                   </StackPanel>
                   <TextBlock Margin="0,0,16,0" Text="{Binding Author.UserName}" />
                   <TextBlock Opacity="0.65" Text="{Binding DateModified, StringFormat='Mis à jour le {0:dd/MM/yyyy HH:mm}'}" />
-
-
                 </StackPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -184,7 +182,7 @@
       <ScrollViewer>
 
         <StackPanel Margin="5">
-
+          <Image Source="{Binding ReaderPhoto}" IsVisible="{Binding ReaderPhoto, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock
             FontSize="28"
             FontWeight="SemiBold"
