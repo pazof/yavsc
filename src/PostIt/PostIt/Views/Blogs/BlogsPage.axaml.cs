@@ -10,14 +10,12 @@ using LiveMarkdown.Avalonia;
 using Markdig.Syntax.Inlines;
 using Microsoft.Extensions.DependencyInjection;
 using PostIt.Services;
+using PostIt.ViewModels.Blogs;
 
 namespace PostIt.Views.Blogs;
 
 public partial class BlogsPage : ContentPage
 {
-
-    private static readonly RelayCommand<string?> DisabledLinkCommand =
-        new(static _ => { }, static _ => false);
     private bool? _isWideLayout;
     private bool? _isCompactEditor;
 
@@ -29,6 +27,11 @@ public partial class BlogsPage : ContentPage
     internal BlogsPage(Func<YavscApiClient?> getClient)
     {
         InitializeComponent();
+        MarkdownRenderer.LinkCommand = new RelayCommand<LinkClickedEventArgs>(args =>
+        {
+            if (DataContext is BlogsViewModel vm && args?.HRef is { } uri)
+                vm.OpenResourceCommand.Execute(uri.AbsoluteUri);
+        });
         var imageLoader = new BlogMarkdownImageLoader(getClient);
         ConfigureImageLoader(ReaderPhotoImage, imageLoader);
         MarkdownRenderer.NodeHooks.Register<LinkInlineNode>(beforeUpdate: context =>

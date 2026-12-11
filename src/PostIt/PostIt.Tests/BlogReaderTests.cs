@@ -352,6 +352,7 @@ public class BlogReaderTests(AvaloniaUiFixture ui)
             var reader = page.FindControl<MarkdownRenderer>("MarkdownRenderer")!;
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(vm.ReaderArticle, reader.MarkdownBuilder!.ToString());
+            Assert.NotNull(reader.LinkCommand);
             vm.OpenResourceCommand.Execute("clip.mp4");
             Assert.NotNull(vm.OpenResourceCommand.ExecutionTask);
             await vm.OpenResourceCommand.ExecutionTask;
