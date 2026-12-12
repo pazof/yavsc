@@ -24,7 +24,7 @@ namespace Yavsc.Models.Blog
         [Required]
         public string Title { get; set; }
 
-        [StringLength(56224)]
+        [StringLength(56224*4)]
         public string? Article { get; set; }
 
         [InverseProperty("Target")]

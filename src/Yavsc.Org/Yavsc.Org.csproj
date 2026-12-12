@@ -36,7 +36,6 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" />
     <PackageReference Include="Google.Apis.Compute.v1" />
-    <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
     <PackageReference Include="BouncyCastle.Cryptography" />
