@@ -16,6 +16,7 @@
     <FileVersion>1.1.0.0</FileVersion>
     <InformationalVersion>1.1.0-feat-calls.1+589.Branch.feat-calls.Sha.8c2ea3583a29946403960a9a8fabf58331056e72</InformationalVersion>
     <Version>1.1.0-feat-calls.1</Version>
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
   <ItemGroup>
     <AndroidResource Include="Icon.png">

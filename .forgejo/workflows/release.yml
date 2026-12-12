@@ -45,8 +45,6 @@ jobs:
   # via l'API REST Forgejo (pas d'actions tierces Node).
   release:
     runs-on: docker
-    container:
-      image: pazof/yavsc-build-env:debian13-dotnet10-android36-jdk21-v4
     steps:
       - name: Clone du repo au tag demandé
         env:
@@ -168,19 +166,19 @@ jobs:
       - name: Restore
         run: |
           cd /src/_src
-          dotnet restore
+          dotnet workload restore
 
       - name: Build de PostIt.Android ARM64
         run: |
           cd /src/_src
           dotnet build src/PostIt/PostIt.Android/PostIt.Android.csproj \
-          -c Release -r android-arm64 --no-restore -clp:ErrorsOnly
+          -c Release -r android-arm64 -clp:ErrorsOnly
 
       - name: Build de PostIt.Android x64
         run: |
           cd /src/_src
           dotnet build src/PostIt/PostIt.Android/PostIt.Android.csproj \
-          -c Release -r android-x64 --no-restore -clp:ErrorsOnly
+          -c Release -r android-x64 -clp:ErrorsOnly
 
       - name: Publier la release Forgejo via l'API REST
         # Pas d'action tierce (pas de Node dans l'image runner).
