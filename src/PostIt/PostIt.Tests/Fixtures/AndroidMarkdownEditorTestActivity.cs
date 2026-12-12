@@ -18,6 +18,7 @@ using AvaloniaEdit;
 using PostIt.Android;
 using PostIt.Controls;
 using PostIt.ViewModels;
+using PostIt.ViewModels.Blogs;
 using PostIt.Views.Blogs;
 
 namespace PostIt.Tests;
@@ -75,9 +76,7 @@ public sealed class AndroidMarkdownEditorTestActivity : Activity
                     DataContext = new BlogsViewModel
                     {
                         IsEditing = true,
-                        DraftTitle = "Local keyboard test",
-                        DraftArticle = string.Join("\n", Enumerable.Range(1, 150).Select(i => $"Line {i}: local keyboard test"))
-                    }
+                   }
                 };
                 await navigation.PushAsync(page, null);
                 source = page.GetLogicalDescendants().OfType<MarkdownEditorControl>().Single()

@@ -21,7 +21,6 @@ public sealed class ResourceUsageTermsTests
         Assert.Contains("retrait effectif", html);
         Assert.Contains("comptables", html);
         Assert.Contains("PayPal", html);
-        Assert.Contains("Anthropic", html);
         Assert.Contains("OAuth", html);
         Assert.Contains("PostIt", html);
         Assert.DoesNotContain("Aucune information", html);

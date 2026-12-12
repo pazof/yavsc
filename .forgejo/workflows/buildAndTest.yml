@@ -45,7 +45,11 @@ jobs:
         echo "🔍 Scanning for secrets..."
         cd /src/_src && dotnet tool restore || true
         dotnet picket git --verbose --redact --exit-code 1 --log-opts main..HEAD
-    - name: Build
+    - name: Restore dependencies
+      run: |
+        echo "🔄 Restoring dependencies..."
+        cd /src/_src && dotnet workload restore && dotnet restore
+    - name: Build solution
       run: |
         echo "🏗️ Building the solution..."
         cd /src/_src && dotnet build --verbosity normal

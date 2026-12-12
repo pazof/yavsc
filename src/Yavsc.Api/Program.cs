@@ -1,5 +1,4 @@
 
-using Anthropic.SDK;
 using IdentityModel;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +29,7 @@ internal class Program
         services.AddSiteAdministration();
         services.AddResourceUsage(builder.Configuration);
 
+#if ANTHROPIC_INTEGRATION
         // Anthropic client
         builder.Services.AddSingleton<AnthropicClient>(_ =>
             new AnthropicClient(
@@ -39,14 +39,20 @@ internal class Program
                 )
             )
         );
+#endif
 
+#if ANTHROPIC_INTEGRATION
         // Service de modération
         if (builder.Environment.IsDevelopment())
             builder.Services.AddScoped<IModerationService, MockModerationService>();
         else
             builder.Services.AddScoped<IModerationService, ClaudeModerationService>();
 
+#else
 
+    builder.Services.AddScoped<IModerationService, MockModerationService>();
+
+#endif
         // accepts any access token issued by identity server
         // adds an authorization policy for scope 'scope1'
 
@@ -108,6 +114,7 @@ internal class Program
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddDefaultTokenProviders()
             .AddSignInManager();
+
 
         services.AddLocalization(options =>
         {

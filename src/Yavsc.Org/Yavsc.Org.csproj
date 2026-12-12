@@ -9,7 +9,7 @@
     <RepositoryUrl>https://github.com/pazof/yavsc</RepositoryUrl>
     <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <FileVersion>1.1.0.0</FileVersion>
-    <InformationalVersion>1.1.0-feat-calls.1+472.Branch.feat-calls.Sha.d8200cb98ddef152313ef1f102b866c50f107cbd</InformationalVersion>
+    <InformationalVersion>1.1.0-feat-calls.1+589.Branch.feat-calls.Sha.8c2ea3583a29946403960a9a8fabf58331056e72</InformationalVersion>
     <Version>1.1.0-feat-calls.1</Version>
   </PropertyGroup>
   <ItemGroup>
@@ -36,11 +36,12 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" />
     <PackageReference Include="Google.Apis.Compute.v1" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
     <PackageReference Include="BouncyCastle.Cryptography" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" />
     <PackageReference Include="YamlDotNet" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <PackageReference Include="AutoMapper" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Yavsc.Server/Yavsc.Server.csproj" />

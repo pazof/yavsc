@@ -2,11 +2,12 @@
 
 using Yavsc.Moderation;
 using Yavsc.Abstract.Interfaces;
+using Microsoft.Extensions.Configuration;
+using System.Text.Json;
+#if ANTHROPIC_INTEGRATION
 using Anthropic.SDK;
 using Anthropic.SDK.Messaging;
 using Anthropic.SDK.Constants;
-using Microsoft.Extensions.Configuration;
-using System.Text.Json;
 public class ClaudeModerationService : IModerationService
 {
     private readonly AnthropicClient _client;
@@ -88,3 +89,4 @@ public class ClaudeModerationService : IModerationService
         }
     }
 }
+#endif
