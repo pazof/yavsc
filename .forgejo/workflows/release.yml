@@ -101,6 +101,28 @@ jobs:
 
           echo "Tag $TAG classifié comme channel=$CHANNEL"
 
+          if [[ -n "$SUFFIX" ]]; then
+            PRERELEASE_NUMBER="${SUFFIX//[^0-9]/}"
+            PRERELEASE_NUMBER="${PRERELEASE_NUMBER:-0}"
+            if (( PRERELEASE_NUMBER > 498 )); then
+              echo "::error::Prerelease number $PRERELEASE_NUMBER exceeds the Android versionCode range."
+              exit 1
+            fi
+            if [[ "$SUFFIX" == -rc* ]]; then
+              PRERELEASE=$((500 + PRERELEASE_NUMBER))
+            else
+              PRERELEASE="$PRERELEASE_NUMBER"
+            fi
+          else
+            PRERELEASE=$([ "$CHANNEL" = "preview" ] && echo 998 || echo 999)
+          fi
+          ANDROID_VERSION_CODE=$((MAJOR * 10000000 + MINOR * 100000 + PATCH * 1000 + PRERELEASE))
+          if (( ANDROID_VERSION_CODE <= 0 || ANDROID_VERSION_CODE > 2100000000 )); then
+            echo "::error::Tag '$TAG' produces invalid Android versionCode $ANDROID_VERSION_CODE."
+            exit 1
+          fi
+          echo "Android versionCode=$ANDROID_VERSION_CODE"
+
           # Seuls les suffixes explicitement autorisés déclenchent un
           # release : -rcN et -betaN. Les autres suffixes (-alpha*,
           # -dev*, -preview*, etc.) restent refusés — ils sont
@@ -162,6 +184,8 @@ jobs:
           echo "$BODY" >> "$GITHUB_ENV"
           echo "EOF" >> "$GITHUB_ENV"
           echo "IS_PRERELEASE=$([ "$CHANNEL" = "stable" ] && echo false || echo true)" >> "$GITHUB_ENV"
+          echo "APP_VERSION=$TAG" >> "$GITHUB_ENV"
+          echo "ANDROID_VERSION_CODE=$ANDROID_VERSION_CODE" >> "$GITHUB_ENV"
 
       - name: Restore
         run: |
@@ -172,13 +196,21 @@ jobs:
         run: |
           cd /src/_src
           dotnet build src/PostIt/PostIt.Android/PostIt.Android.csproj \
-          -c Release -r android-arm64 -clp:ErrorsOnly
+          -c Release -r android-arm64 -clp:ErrorsOnly \
+          -p:Version="$APP_VERSION" \
+          -p:InformationalVersion="$APP_VERSION" \
+          -p:ApplicationDisplayVersion="$APP_VERSION" \
+          -p:ApplicationVersion="$ANDROID_VERSION_CODE"
 
       - name: Build de PostIt.Android x64
         run: |
           cd /src/_src
           dotnet build src/PostIt/PostIt.Android/PostIt.Android.csproj \
-          -c Release -r android-x64 -clp:ErrorsOnly
+          -c Release -r android-x64 -clp:ErrorsOnly \
+          -p:Version="$APP_VERSION" \
+          -p:InformationalVersion="$APP_VERSION" \
+          -p:ApplicationDisplayVersion="$APP_VERSION" \
+          -p:ApplicationVersion="$ANDROID_VERSION_CODE"
 
       - name: Publier la release Forgejo via l'API REST
         # Pas d'action tierce (pas de Node dans l'image runner).

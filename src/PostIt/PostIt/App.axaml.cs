@@ -76,6 +76,7 @@ public partial class App : Application, ILiveView, IVMPusherApp
         var settings = ServiceProvider.GetRequiredService<Settings>();
         var api = ServiceProvider.GetRequiredService<YavscApiClient>();
         api.StartSessionMaintenance();
+        _ = ServiceProvider.GetRequiredService<AppUpdateService>().CheckAsync();
         if (!_exceptionHandlersRegistered)
         {
             AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;

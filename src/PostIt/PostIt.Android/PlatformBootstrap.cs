@@ -21,6 +21,7 @@ internal static class PlatformBootstrap
         };
 
         Platform.CreateServiceProvider = AndroidServiceProvider.GetOrCreate;
+        Platform.InstallAppUpdateAsync = AndroidPackageInstaller.InstallAsync;
         Platform.BackgroundChatService = AndroidBackgroundChatService.Instance;
         Platform.ShowSoftKeyboard = MainActivity.ShowSoftKeyboard;
         Platform.TryGetCurrentLocationAsync = AndroidCurrentLocationProvider.TryGetCurrentLocationAsync;

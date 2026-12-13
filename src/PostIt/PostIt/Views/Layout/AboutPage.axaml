@@ -22,6 +22,20 @@
                    TextWrapping="Wrap"
                    TextAlignment="Center"
                    MaxWidth="420"/>
+        <StackPanel Spacing="8"
+                    IsVisible="{Binding IsUpdateAvailable}">
+            <TextBlock Text="{Binding AvailableUpdateVersion, StringFormat='Mise à jour {0} disponible'}"
+                       FontWeight="SemiBold"
+                       HorizontalAlignment="Center"/>
+            <Button Content="Télécharger et installer la mise à jour"
+                    Command="{Binding InstallUpdateCommand}"
+                    HorizontalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock Text="{Binding UpdateStatus}"
+                   TextWrapping="Wrap"
+                   TextAlignment="Center"
+                   MaxWidth="420"
+                   Opacity="0.8"/>
         <TextBlock Text="{Binding License}"
                    TextWrapping="Wrap"
                    TextAlignment="Center"

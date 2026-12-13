@@ -41,6 +41,8 @@
 
 ### Fixed
 
+* [PostIt/Android] Add a non-Play-Store update flow: Yavsc.Api exposes the newest compatible stable or insider Forgejo release, PostIt checks it at startup, and an opt-in installer downloads the architecture-specific signed APK. Release builds now stamp the tag into Android display/version metadata and compute a monotonic `versionCode`.
+
 * [PostIt/Browser] Repli sur l'archive WASM native `Onigwrap` fournie par
   le paquet lorsque .NET 11 expose une version Emscripten sans binaire
   correspondant, afin que la cible `net11.0-browser` puisse être liée.

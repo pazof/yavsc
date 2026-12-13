@@ -73,11 +73,15 @@ public partial class Settings : ViewModelBase
     [ObservableProperty]
     public partial bool AndroidKeepChatConnected { get; set; }
     [ObservableProperty]
+    public partial bool AllowInsiderUpdates { get; set; }
+    [ObservableProperty]
     public partial bool ShareExceptionReports { get; set; }
     [ObservableProperty]
     public partial Dictionary<string, string[]> ChatRoomsByAccount { get; set; } = new();
     [JsonIgnore]
     public bool SupportsBackgroundChatService => OperatingSystem.IsAndroid();
+    [JsonIgnore]
+    public bool SupportsAndroidUpdates => OperatingSystem.IsAndroid();
 
     [JsonIgnore]
     public bool Loaded { get; private set; } = false;
@@ -170,6 +174,7 @@ public partial class Settings : ViewModelBase
     partial void OnAllowVideoCallsChanged(bool value) => MarkDirty();
     partial void OnAllowPrivateMessagesChanged(bool value) => MarkDirty();
     partial void OnAndroidKeepChatConnectedChanged(bool value) => MarkDirty();
+    partial void OnAllowInsiderUpdatesChanged(bool value) => MarkDirty();
     partial void OnShareExceptionReportsChanged(bool value) => MarkDirty();
     partial void OnChatRoomsByAccountChanged(Dictionary<string, string[]> value) => MarkDirty();
 
@@ -441,6 +446,7 @@ public partial class Settings : ViewModelBase
                 AllowVideoCalls = settings.AllowVideoCalls;
                 AllowPrivateMessages = settings.AllowPrivateMessages;
                 AndroidKeepChatConnected = settings.AndroidKeepChatConnected;
+                AllowInsiderUpdates = settings.AllowInsiderUpdates;
                 ShareExceptionReports = settings.ShareExceptionReports;
                 ChatRoomsByAccount = settings.ChatRoomsByAccount ?? new();
                 if (!(settings.Authentication is null))
@@ -522,6 +528,7 @@ public partial class Settings : ViewModelBase
         this.ApiUrl = "https://api.pschneider.fr/api/v1/";
         this.SearchText = string.Empty;
         this.ProviderOngoingRequestsSortOption = string.Empty;
+        this.AllowInsiderUpdates = false;
         this.ShareExceptionReports = false;
     }
 

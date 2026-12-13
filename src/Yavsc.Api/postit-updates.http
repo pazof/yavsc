@@ -1,0 +1,10 @@
+@baseUrl = http://localhost:5004/api/v1
+
+### Latest stable Android ARM64 package
+GET {{baseUrl}}/postit/updates/android?current=1.0.0&architecture=arm64&insider=false
+
+### Latest insider Android x64 package
+GET {{baseUrl}}/postit/updates/android?current=1.0.0&architecture=x64&insider=true
+
+### Invalid architecture
+GET {{baseUrl}}/postit/updates/android?current=1.0.0&architecture=armv7&insider=false

@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Reflection;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -19,14 +20,22 @@ public partial class AboutPageViewModel : ViewModelBase
     public const string IssuesUrl = RepositoryUrl + "/issues";
 
     private readonly Settings? _settings;
+    private readonly AppUpdateService? _updates;
 
-    public AboutPageViewModel(Settings? settings = null)
+    public AboutPageViewModel(Settings? settings = null, AppUpdateService? updates = null)
     {
         _settings = settings;
+        _updates = updates;
+        if (_updates is not null)
+            _updates.PropertyChanged += OnUpdateChanged;
         Version = ReadVersion();
     }
 
     public string Version { get; }
+    public bool IsUpdateAvailable => _updates?.IsAvailable == true;
+    public bool CanInstallUpdate => _updates?.CanInstall == true;
+    public string? AvailableUpdateVersion => _updates?.AvailableVersion;
+    public string UpdateStatus => _updates?.Status ?? string.Empty;
 
     public Uri TermsUri => new(new Uri(
         (_settings?.Authentication.Authority ?? AuthenticationSettings.DefaultAuthority).TrimEnd('/') + "/"), "Home/CGU");
@@ -64,6 +73,19 @@ public partial class AboutPageViewModel : ViewModelBase
 
     [RelayCommand]
     private Task OpenSubscriptions() => SubscriptionsPageViewModel.OpenAsync();
+
+    [RelayCommand(CanExecute = nameof(CanInstallUpdate))]
+    private Task InstallUpdate()
+        => _updates?.InstallAsync() ?? Task.CompletedTask;
+
+    private void OnUpdateChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        OnPropertyChanged(nameof(IsUpdateAvailable));
+        OnPropertyChanged(nameof(CanInstallUpdate));
+        OnPropertyChanged(nameof(AvailableUpdateVersion));
+        OnPropertyChanged(nameof(UpdateStatus));
+        InstallUpdateCommand.NotifyCanExecuteChanged();
+    }
 
     private async Task OpenUrlAsync(string url)
     {

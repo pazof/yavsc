@@ -17,9 +17,11 @@ public class SettingsLoadTests
             Assert.True(settings.AllowAudioCalls);
             Assert.True(settings.AllowVideoCalls);
             Assert.True(settings.AllowPrivateMessages);
+            Assert.False(settings.AllowInsiderUpdates);
 
             settings.AllowAudioCalls = false;
             settings.AllowPrivateMessages = false;
+            settings.AllowInsiderUpdates = true;
             Assert.True(settings.IsDirty);
             settings.Save();
 
@@ -28,6 +30,7 @@ public class SettingsLoadTests
             Assert.False(restored.AllowAudioCalls);
             Assert.True(restored.AllowVideoCalls);
             Assert.False(restored.AllowPrivateMessages);
+            Assert.True(restored.AllowInsiderUpdates);
             Assert.False(restored.IsDirty);
         }
         finally { File.Delete(path); }

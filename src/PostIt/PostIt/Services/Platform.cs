@@ -65,6 +65,7 @@ public static class Platform
         () => null;
 
     public static Func<ITokenStore>? CreateTokenStore { get; set; }
+    public static Func<string, string, CancellationToken, Task>? InstallAppUpdateAsync { get; set; }
     public static Func<bool>? PrepareBrowser { get; set; }
     public static Action? CloseBrowser { get; set; }
     public static string? AuthenticationRedirectUri { get; set; }

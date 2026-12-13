@@ -80,6 +80,9 @@ internal class Program
         // the document-generation flow and BillingController.
         services.Configure<SiteSettings>(builder.Configuration.GetSection("Site"));
         services.Configure<SmtpSettings>(builder.Configuration.GetSection("Smtp"));
+        services.Configure<PostItUpdateOptions>(
+            builder.Configuration.GetSection(PostItUpdateOptions.SectionName));
+        services.AddHttpClient<IAppUpdateService, AppUpdateService>();
         services.AddPodcasts(builder.Configuration);
         services.AddInvoicing(builder.Configuration);
 

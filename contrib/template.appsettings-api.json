@@ -2,6 +2,11 @@
   "ResourceUsage": {
     "UserLimits": {}
   },
+  "PostItUpdates": {
+    "ForgejoBaseUrl": "https://forgejo.pschneider.fr",
+    "Repository": "notazof/yavsc",
+    "ReleasePageSize": 100
+  },
   "Site": {
     "Authority": "https://preprod-yavsc.$DOMAIN",
     "Audience": ["api"],
