@@ -1,6 +1,9 @@
 
 # Changelog
 
+## [1.0.8-rc39] - unstable
+
+* [PostIt/Release] Discover signed Android APKs independently of the target framework and replace existing release assets, making Forgejo release reruns reliable.
 
 ## [1.0.8-rc38] - unstable
 

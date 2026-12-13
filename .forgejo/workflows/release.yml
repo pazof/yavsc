@@ -290,13 +290,44 @@ jobs:
           # Forgejo renvoie 400 "Missing 'name' parameter".
           echo "::group::Upload PostIt APK assets"
           for MARCH in arm64 x64; do
+            APK=$(find "/src/_src/src/PostIt/PostIt.Android/bin/Release" \
+              -type f \
+              -path "*/android-$MARCH/*-Signed.apk" \
+              -print -quit)
+            if [[ -z "$APK" || ! -f "$APK" ]]; then
+              echo "::error::No signed APK found for android-$MARCH."
+              find "/src/_src/src/PostIt/PostIt.Android/bin/Release" \
+                -type f -name '*.apk' -print 2>/dev/null || true
+              exit 1
+            fi
+
+            ASSET_NAME="PostIt.Android-$MARCH.apk"
+            ASSET_ID=$(jq -r \
+              --arg name "$ASSET_NAME" \
+              '.assets[]? | select(.name == $name) | .id' \
+              /tmp/release.json | head -1)
+            if [[ -n "$ASSET_ID" ]]; then
+              HTTP=$(curl -sS -o /tmp/delete-asset.json -w '%{http_code}' \
+                -X DELETE \
+                -H "Authorization: token $GITHUB_TOKEN" \
+                -H "Accept: application/json" \
+                "$API_BASE/api/v1/repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID")
+              echo "DELETE existing $ASSET_NAME -> HTTP $HTTP"
+              if [[ "$HTTP" != "204" ]]; then
+                echo "::error::Existing asset deletion failed (HTTP $HTTP):"
+                cat /tmp/delete-asset.json
+                exit 1
+              fi
+            fi
+
+            echo "Uploading $ASSET_NAME from $APK"
             HTTP=$(curl -sS -o /tmp/asset.json -w '%{http_code}' \
               -X POST \
               -H "Authorization: token $GITHUB_TOKEN" \
               -H "Content-Type: application/octet-stream" \
               -H "Accept: application/json" \
-              --data-binary "@/src/_src/src/PostIt/PostIt.Android/bin/Release/net10.0-android/android-$MARCH/fr.pschneider.postit-Signed.apk" \
-              "$API_BASE/api/v1/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=PostIt.Android-$MARCH.apk")
+              --data-binary "@$APK" \
+              "$API_BASE/api/v1/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$ASSET_NAME")
             echo "POST asset -> HTTP $HTTP"
             if [[ "$HTTP" != "201" ]]; then
               echo "::error::Asset upload failed (HTTP $HTTP):"
