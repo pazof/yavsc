@@ -15,13 +15,18 @@
 
 * [Yavsc.Org/Debug] Build the backend before launching the VS Code debugger, preventing cached missing-assembly failures after target-framework or package transitions.
 
-* [Tests] Upgrade xUnit v3 to 4.0.4, adapt the Avalonia test runtime, and update Makefile reporters and failure propagation.
+* [Tests] Update the Makefile xUnit reporters for xUnit 4.0.4 and propagate failing test exit codes.
+
+### Changed
 
 ## [1.0.8-rc39] - unstable
 
-* Fixes the login mandatory default Url
-
 * [PostIt/Release] Discover signed Android APKs independently of the target framework and replace existing release assets, making Forgejo release reruns reliable.
+
+
+### Fixed
+
+* the login mandatory default Url
 
 ## [1.0.8-rc38] - unstable
 

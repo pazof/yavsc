@@ -3,7 +3,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using Google.Apis.Util.Store;
+
 using IdentityModel;
 using IdentityServer8;
 using IdentityServer8.EntityFramework.Entities;
@@ -81,7 +81,9 @@ public static class HostingExtensions
 
     public static WebApplication ConfigureWebAppServices(this WebApplicationBuilder builder)
     {
+#if DEBUG
         builder.Services.AddSwaggerGen();
+#endif
 
         IServiceCollection services = LoadConfiguration(builder);
         services.AddResourceUsage(builder.Configuration);
@@ -156,7 +158,6 @@ public static class HostingExtensions
 
         services.AddTransient<IYavscMessageSender, YavscMessageSender>()
         .AddTransient<IBillingService, BillingService>()
-        .AddTransient<IDataStore, FileDataStore>((sp) => new FileDataStore("googledatastore", false))
         .AddTransient<ICalendarManager, CalendarManager>()
         .AddTransient<BlogSpotService>()
         .AddTransient<ValidatingClientStore<ClientStore>>();
@@ -1209,9 +1210,10 @@ public static class HostingExtensions
             }
             else await next();
         });
-
+#if DEBUG
         app.UseSwagger();
         app.UseSwaggerUI();
+#endif
         app.UseRouting();
         // CORS must run before IdentityServer/Auth middleware so the discovery
         // document and token endpoints can emit the required
