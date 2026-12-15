@@ -15,6 +15,8 @@
 
 * [Yavsc.Org/Debug] Build the backend before launching the VS Code debugger, preventing cached missing-assembly failures after target-framework or package transitions.
 
+* [Tests] Upgrade xUnit v3 to 4.0.4, adapt the Avalonia test runtime, and update Makefile reporters and failure propagation.
+
 ## [1.0.8-rc39] - unstable
 
 * Fixes the login mandatory default Url

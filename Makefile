@@ -27,30 +27,36 @@ test: clean-test-results
 	ASPNETCORE_ENVIRONMENT=Development \
 	TESTINGPLATFORM_EXITCODE_IGNORE="110" \
 	dotnet test yavsc.sln \
-	-- --report-xunit \
+	-- --report-xunit-xml \
   --report-xunit-html \
 	--results-directory "test-reports" \
-	$(UNITTESTEXTRA) || EXITCODE=$$? && echo "🗱💻 Tests failed, exited with code $$EXITCODE";
+	$(UNITTESTEXTRA); \
+	EXITCODE=$$?; \
+	if [ $$EXITCODE -ne 0 ]; then echo "🗱💻 Tests failed, exited with code $$EXITCODE"; fi; \
+	exit $$EXITCODE
 
 test-postit: 
 	ASPNETCORE_ENVIRONMENT=Development \
 	TESTINGPLATFORM_EXITCODE_IGNORE="110" \
 	dotnet test \
   src/PostIt/PostIt.Tests/PostIt.Tests.csproj \
-  -- --report-xunit \
+  -- --report-xunit-xml \
   --report-xunit-html \
   --results-directory "test-reports" \
   --report-xunit-html-filename "postit-test-results.html" \
-  $(UNITTESTEXTRA) || EXITCODE=$$? && echo "🗱📱 Tests failed, exited with code $$EXITCODE";
+  $(UNITTESTEXTRA); \
+	EXITCODE=$$?; \
+	if [ $$EXITCODE -ne 0 ]; then echo "🗱📱 Tests failed, exited with code $$EXITCODE"; fi; \
+	exit $$EXITCODE
 
 backend-tests: Blogs-backend-test Org-backend-test Api-backend-test
 Api-backend-test:
 Blogs-backend-test:
 Org-backend-test:
 %-backend-test:
-	ASPNETCORE_ENVIRONMENT=Development dotnet test
+	ASPNETCORE_ENVIRONMENT=Development dotnet test \
 	  src/test/Yavsc.$*.Tests/Yavsc.$*.Tests.csproj \
-	  --report-xunit \
+	  --report-xunit-xml \
     --report-xunit-html \
 		--results-directory "test-reports" \
     --report-xunit-html-filename "$*-backend-test-results.html"
