@@ -5,7 +5,7 @@
 
 ### Added
 
-* [PostIt/Podcasts] Separate live preparation, device/OBS broadcasting, and replay catalogue into dedicated ViewModel/View pairs while retaining the shared podcast page lifecycle and selection.
+* [PostIt/Podcasts] Split live preparation, device/OBS broadcasting, and replay browsing into dedicated navigable pages and ViewModels while retaining shared state and capture lifecycle.
 
 ### Fixed
 

@@ -16,7 +16,7 @@ public partial class PodcastsPage : ContentPage
 
     protected override void OnNavigatedFrom(NavigatedFromEventArgs e)
     {
-        if (DataContext is PodcastsPageViewModel vm)
+        if (DataContext is PodcastsPageViewModel vm && !vm.TryConsumeSectionNavigation())
             _ = vm.DeactivateAsync();
         base.OnNavigatedFrom(e);
     }

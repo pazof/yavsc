@@ -39,6 +39,7 @@ public partial class PodcastsPageViewModel : ViewModelBase
     private bool _blurPodcastBackground;
     private Guid? _obsPodcastId;
     private int _obsVersion;
+    private bool _openingSection;
     [ObservableProperty] public partial string ObsServerUrl { get; set; } = "";
     [ObservableProperty] public partial string ObsStreamKey { get; set; } = "";
     [ObservableProperty] public partial string ObsStatus { get; set; } = "";
@@ -264,6 +265,9 @@ public partial class PodcastsPageViewModel : ViewModelBase
     public IAsyncRelayCommand DeleteOriginalsCommand { get; }
     public IAsyncRelayCommand ActivateObsCommand { get; }
     public IAsyncRelayCommand DeactivateObsCommand { get; }
+    public IAsyncRelayCommand OpenPreparationCommand { get; }
+    public IAsyncRelayCommand OpenLiveCommand { get; }
+    public IAsyncRelayCommand OpenReplaysCommand { get; }
     public override bool CanNavigateNext { get => false; protected set { } }
     public override bool CanNavigatePrevious { get => !IsBroadcasting; protected set { } }
     public PodcastPreparationViewModel Preparation { get; }
@@ -333,6 +337,24 @@ public partial class PodcastsPageViewModel : ViewModelBase
         Preparation = new PodcastPreparationViewModel(this);
         Live = new PodcastLiveViewModel(this);
         Replays = new PodcastReplaysViewModel(this);
+        OpenPreparationCommand = new AsyncRelayCommand(() => OpenSectionAsync(Preparation));
+        OpenLiveCommand = new AsyncRelayCommand(() => OpenSectionAsync(Live));
+        OpenReplaysCommand = new AsyncRelayCommand(() => OpenSectionAsync(Replays));
+    }
+
+    internal bool TryConsumeSectionNavigation()
+    {
+        var pending = _openingSection;
+        _openingSection = false;
+        return pending;
+    }
+
+    private async Task OpenSectionAsync(ViewModelBase section)
+    {
+        var app = Application.Current as App ?? throw new InvalidOperationException("Application indisponible.");
+        _openingSection = true;
+        try { await app.PushPageAsync(section); }
+        finally { _openingSection = false; }
     }
 
     private void RestoreDeviceSelection()

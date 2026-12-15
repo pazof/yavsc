@@ -1,53 +1,17 @@
 <ContentPage xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PostIt.ViewModels"
-             xmlns:video="using:PostIt.Views.Video"
              x:Class="PostIt.Views.PodcastsPage"
              x:DataType="vm:PodcastsPageViewModel"
              Header="Podcasts">
-    <ContentPage.Styles>
-        <Style Selector="Border.warning-danger">
-            <Setter Property="Background" Value="#862C05"/>
-            <Setter Property="BorderBrush" Value="#A5EDC2"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="12"/>
-        </Style>
-        <Style Selector="TextBlock.warning-danger">
-            <Setter Property="Background" Value="#862C05"/>
-            <Setter Property="Foreground" Value="#AAFF00"/>
-        </Style>
-        <Style Selector="TextBlock.warning-title">
-            <Setter Property="Background" Value="#862C05"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-        <Style Selector="CheckBox.warning-check">
-            <Setter Property="Background" Value="#862C05"/>
-            <Setter Property="Foreground" Value="#FFF7F4"/>
-        </Style>
-        <Style Selector="Button.delete-danger">
-            <Setter Property="Background" Value="#862C05"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Padding" Value="10,8"/>
-        </Style>
-        <Style Selector="Button.delete-danger:pointerover">
-            <Setter Property="Background" Value="#FFCB64"/>
-            <Setter Property="Foreground" Value="#03963E"/>
-        </Style>
-        <Style Selector="Button.delete-danger:disabled">
-            <Setter Property="Opacity" Value="0.55"/>
-        </Style>
-    </ContentPage.Styles>
     <ScrollViewer>
         <StackPanel Margin="16" Spacing="12" MaxWidth="900">
             <TextBlock Text="Podcasts : directs et replays" FontSize="22" />
             <TextBlock Text="Lecture et emission reservees aux utilisateurs connectes. Quitter cette page arrete la capture." TextWrapping="Wrap" />
-            <video:PodcastPreparationView x:Name="PreparationView" DataContext="{Binding Preparation}" />
-            <video:PodcastLiveView x:Name="LiveView" DataContext="{Binding Live}" />
+            <Button Content="Preparer une emission" Command="{Binding OpenPreparationCommand}" />
+            <Button Content="Controler le direct" Command="{Binding OpenLiveCommand}" />
+            <Button Content="Consulter les directs et replays" Command="{Binding OpenReplaysCommand}" />
             <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
-            <video:PodcastReplaysView x:Name="ReplaysView" DataContext="{Binding Replays}" />
         </StackPanel>
     </ScrollViewer>
 </ContentPage>

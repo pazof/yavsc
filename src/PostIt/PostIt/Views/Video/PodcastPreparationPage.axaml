@@ -1,9 +1,11 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<ContentPage xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PostIt.ViewModels"
-             x:Class="PostIt.Views.Video.PodcastPreparationView"
-             x:DataType="vm:PodcastPreparationViewModel">
-    <StackPanel Spacing="8" IsEnabled="{Binding !IsBroadcasting}">
+             x:Class="PostIt.Views.Video.PodcastPreparationPage"
+             x:DataType="vm:PodcastPreparationViewModel"
+             Header="Preparation">
+    <ScrollViewer>
+    <StackPanel Margin="16" Spacing="8" MaxWidth="900" IsEnabled="{Binding !IsBroadcasting}">
         <TextBlock Text="Preparer une emission" FontWeight="SemiBold" />
         <TextBox Text="{Binding Title, Mode=TwoWay}" PlaceholderText="Titre de l'emission" MaxLength="160" />
         <TextBlock Text="Debut prevu (heure locale)" />
@@ -33,5 +35,7 @@
             <Button Content="Preparer une nouvelle emission" Command="{Binding PrepareCommand}" Margin="0,0,8,8" />
             <Button Content="Enregistrer les modifications de l'emission selectionnee" Command="{Binding UpdatePlanCommand}" />
         </WrapPanel>
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
     </StackPanel>
-</UserControl>
+    </ScrollViewer>
+</ContentPage>

@@ -17,6 +17,7 @@ public abstract class PodcastSectionViewModel : ViewModelBase
 
     protected PodcastsPageViewModel Owner { get; }
 
+    public string Status => Owner.Status;
     public override bool CanNavigateNext { get => false; protected set { } }
     public override bool CanNavigatePrevious { get => Owner.CanNavigatePrevious; protected set { } }
 }

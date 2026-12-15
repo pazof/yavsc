@@ -71,12 +71,11 @@ public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
             Assert.True(vm.StopPreviewCommand.CanExecute(null));
             Assert.Equal(0, transport.CreateCount);
             Assert.Empty(transport.Uploads);
-            var page = new PodcastsPage { DataContext = vm };
-            Assert.Same(vm.Preparation, page.FindControl<PostIt.Views.Video.PodcastPreparationView>("PreparationView")!.DataContext);
-            Assert.Same(vm.Live, page.FindControl<PostIt.Views.Video.PodcastLiveView>("LiveView")!.DataContext);
-            Assert.Same(vm.Replays, page.FindControl<PostIt.Views.Video.PodcastReplaysView>("ReplaysView")!.DataContext);
-            var liveView = page.FindControl<PostIt.Views.Video.PodcastLiveView>("LiveView")!;
-            Assert.Same(preview.Preview, liveView.FindControl<ContentControl>("CapturePreviewHost")!.Content);
+            Assert.IsType<PostIt.Views.Video.PodcastPreparationPage>(new ViewLocator().Build(vm.Preparation));
+            Assert.IsType<PostIt.Views.Video.PodcastLivePage>(new ViewLocator().Build(vm.Live));
+            Assert.IsType<PostIt.Views.Video.PodcastReplaysPage>(new ViewLocator().Build(vm.Replays));
+            var livePage = new PostIt.Views.Video.PodcastLivePage { DataContext = vm.Live };
+            Assert.Same(preview.Preview, livePage.FindControl<ContentControl>("CapturePreviewHost")!.Content);
             preview.OnDispose = () => Assert.Null(vm.CapturePreview);
             switch (action)
             {
@@ -223,9 +222,8 @@ public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
                 await vm.StartCommand.ExecuteAsync(null);
                 Assert.Same(preview, vm.CapturePreview);
                 Assert.True(vm.IsBroadcasting);
-                var page = new PodcastsPage { DataContext = vm };
-                var host = page.FindControl<PostIt.Views.Video.PodcastLiveView>("LiveView")!
-                    .FindControl<ContentControl>("CapturePreviewHost");
+                var page = new PostIt.Views.Video.PodcastLivePage { DataContext = vm.Live };
+                var host = page.FindControl<ContentControl>("CapturePreviewHost");
                 Assert.NotNull(host);
                 Assert.Same(preview, host.Content);
                 await vm.DeactivateAsync();

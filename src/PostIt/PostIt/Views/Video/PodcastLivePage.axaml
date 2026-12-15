@@ -1,10 +1,12 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<ContentPage xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PostIt.ViewModels"
              xmlns:services="using:PostIt.Services"
-             x:Class="PostIt.Views.Video.PodcastLiveView"
-             x:DataType="vm:PodcastLiveViewModel">
-    <StackPanel Spacing="12">
+             x:Class="PostIt.Views.Video.PodcastLivePage"
+             x:DataType="vm:PodcastLiveViewModel"
+             Header="Direct">
+    <ScrollViewer>
+    <StackPanel Margin="16" Spacing="12" MaxWidth="900">
         <StackPanel Spacing="8" IsVisible="{Binding HasCapturePreview}">
             <TextBlock Text="Apercu local de la capture" FontWeight="SemiBold" />
             <Border Background="Black" CornerRadius="4" ClipToBounds="True">
@@ -57,5 +59,7 @@
         <CheckBox Content="Garder l'ecran allume pendant l'apercu camera et le direct"
                   IsVisible="{Binding SupportsCaptureScreenAwake}"
                   IsChecked="{Binding KeepScreenOnDuringCapture, Mode=TwoWay}" />
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
     </StackPanel>
-</UserControl>
+    </ScrollViewer>
+</ContentPage>

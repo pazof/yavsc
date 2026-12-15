@@ -1,10 +1,41 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<ContentPage xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PostIt.ViewModels"
              xmlns:streaming="clr-namespace:Yavsc.Abstract.Streaming;assembly=Yavsc.Abstract"
-             x:Class="PostIt.Views.Video.PodcastReplaysView"
-             x:DataType="vm:PodcastReplaysViewModel">
-    <StackPanel Spacing="8">
+             x:Class="PostIt.Views.Video.PodcastReplaysPage"
+             x:DataType="vm:PodcastReplaysViewModel"
+             Header="Directs et replays">
+    <ContentPage.Styles>
+        <Style Selector="Border.warning-danger">
+            <Setter Property="Background" Value="#862C05"/>
+            <Setter Property="BorderBrush" Value="#A5EDC2"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12"/>
+        </Style>
+        <Style Selector="TextBlock.warning-title">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="CheckBox.warning-check">
+            <Setter Property="Foreground" Value="#FFF7F4"/>
+        </Style>
+        <Style Selector="Button.delete-danger">
+            <Setter Property="Background" Value="#862C05"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="10,8"/>
+        </Style>
+        <Style Selector="Button.delete-danger:pointerover">
+            <Setter Property="Background" Value="#FFCB64"/>
+            <Setter Property="Foreground" Value="#03963E"/>
+        </Style>
+        <Style Selector="Button.delete-danger:disabled">
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
+    </ContentPage.Styles>
+    <ScrollViewer>
+    <StackPanel Margin="16" Spacing="8" MaxWidth="900">
         <TextBlock Text="Directs et replays" FontWeight="SemiBold" />
         <Button Content="Actualiser les directs et replays" Command="{Binding RefreshCommand}" />
         <ListBox ItemsSource="{Binding Podcasts}" SelectedItem="{Binding SelectedPodcast}"
@@ -57,5 +88,7 @@
                         IsEnabled="{Binding #ConfirmDelete.IsChecked}" />
             </StackPanel>
         </Border>
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
     </StackPanel>
-</UserControl>
+    </ScrollViewer>
+</ContentPage>
