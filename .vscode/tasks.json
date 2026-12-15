@@ -96,16 +96,21 @@
       "label": "build-web-yavsc-org",
       "type": "process",
       "problemMatcher": ["$msCompile"],
-       
       "command": "dotnet",
-      "args": ["build"],
+      "args": [
+        "build",
+        "Yavsc.Org.csproj",
+        "-c",
+        "Debug",
+        "-f",
+        "net11.0"
+      ],
       "options": {
         "cwd": "src/Yavsc.Org"
       },
       "group": {
         "kind": "build"
-      },
-      "isBackground": true
+      }
     },
     {
       "label": "build-web-yavsc-blogs",

@@ -57,6 +57,9 @@ public static class ServiceCollectionHelpers
         services.AddTransient<Editor>();
         services.AddTransient<ReplayEditorPage>();
         services.AddTransient<PodcastsPage>();
+        services.AddTransient<PodcastPreparationView>();
+        services.AddTransient<PodcastLiveView>();
+        services.AddTransient<PodcastReplaysView>();
 
 
         // Models

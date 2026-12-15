@@ -158,25 +158,35 @@ est fusionné par-dessus). Trois fichiers coexistent dans
 |----------------------------------------------|--------------------------------------------------------------------------------------------------|-----------|
 | `appsettings-org.json`                       | **Modèle**. Valeurs anonymisées (`[Your domaine name]`, `[YOURSMTPHOST]`, …). Sert de référence.| Oui       |
 | `appsettings-org.Development.json`           | Surcharge locale pour `ASPNETCORE_ENVIRONMENT=Development`. Concrètement, `Site.Authority` et `Site.ExternalUrl` pointent sur `https://localhost:5001`, `Site.Title`/`Slogan` sont adaptés, et la `ConnectionStrings.YavscConnection` est fournie. **Ignoré par `.gitignore`** (`appsettings-*.*.json`) : chaque développeur crée le sien à partir de ce qui est documenté ici et du modèle `appsettings-org.json`. | Non       |
-| `appsettings-org-dist.json`                  | Généré par la cible `copy-binaries` du `contrib/Makefile` (alias `make reinstall`) à partir d'`appsettings-org.json` lors du déploiement, puis copié dans `$(BASEAPPDIR)`. C'est un clone du modèle, juste renommé pour signaler « à éditer ». | Non       |
+| `appsettings-org-dist.json`                  | Généré par la cible `copy-binaries` du `contrib/Makefile` (alias `make reinstall`) à partir d'`appsettings-org.json` lors du déploiement, puis copié dans `$(APPDIR)/org`. C'est un clone du modèle, juste renommé pour signaler « à éditer ». | Non       |
 
 **Première installation sur un serveur :**
 
 ```bash
-make install_service        # construit, déploie, active systemd
-cd $BASEAPPDIR              # voir contrib/.env
+cd contrib
+make install                # construit, déploie, active systemd
+cd /srv/www/yavsc/org       # APPDIR/org pour Yavsc.Org
 ls appsettings-org*.json    # -> appsettings-org-dist.json (le modèle, jamais éditer celui-là)
 cp appsettings-org-dist.json appsettings-org.json
 $EDITOR appsettings-org.json
 ```
 
 Le `Makefile` renomme `appsettings-org.json` en `appsettings-org-dist.json`
-juste avant le `cp -a` vers `$(BASEAPPDIR)`, et **supprime** la version
+juste avant le `cp -a` vers `$(APPDIR)/org`, et **supprime** la version
 `appsettings-org.json` du publish dir. Conséquence : un `make reinstall`
 ultérieur n'écrasera jamais ton `appsettings-org.json` édité — il
 recopiera un `appsettings-org-dist.json` neuf par-dessus, sans
 supprimer ton édition. Si tu veux repartir d'un modèle vierge, supprime
 d'abord `appsettings-org.json` du serveur ; sinon, laisse-le en place.
+
+Les trois backends sont déployés dans des répertoires distincts :
+`$(APPDIR)/org`, `$(APPDIR)/api` et `$(APPDIR)/blogs`. Les unités systemd
+générées utilisent ce sous-répertoire pour leur `WorkingDirectory` et
+`ExecStart`, tandis que `HOME` et `APPDATA` restent à la racine de `APPDIR`
+afin de conserver les données et clés existantes. Lors d'une migration,
+`make reinstall-prod` copie automatiquement chaque
+`appsettings-{org,api,blogs}.json` existant à la racine vers son nouveau
+sous-répertoire, sans écraser une configuration déjà présente.
 
 **Valeurs minimales à renseigner pour un serveur de production :**
 

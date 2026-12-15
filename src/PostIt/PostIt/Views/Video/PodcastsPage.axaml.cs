@@ -7,8 +7,6 @@ public partial class PodcastsPage : ContentPage
 {
     public PodcastsPage() => InitializeComponent();
 
-    private void PodcastSelectionChanged(object? sender, SelectionChangedEventArgs e) => ConfirmDelete.IsChecked = false;
-
     protected override void OnNavigatedTo(NavigatedToEventArgs e)
     {
         base.OnNavigatedTo(e);

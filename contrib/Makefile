@@ -8,7 +8,10 @@ CRAFTSMANDIR=/srv/www/craftsman
 
 include .$(APP_INSTALL_ENV).env
 
+service_subdir = $(if $(filter Org,$1),org,$(if $(filter Blogs,$1),blogs,$(if $(filter Api,$1),api,$1)))
+
 reinstall: copy-binaries
+	@$(MAKE) install-services
 	@for project in $(APP_PROJECT_NAMES); do \
 		echo "🚀 Starting $(APP_INSTALL_PREFIX)yavsc$${project}" ; \
 		sudo systemctl start $(APP_INSTALL_PREFIX)yavsc$${project} ; done
@@ -21,12 +24,13 @@ generated/$(APP_INSTALL_PREFIX)yavscOrg.service:
 generated/$(APP_INSTALL_PREFIX)yavscBlogs.service:
 generated/$(APP_INSTALL_PREFIX)yavscApi.service:
 
-generated/$(APP_INSTALL_PREFIX)yavsc%.service: generated/ template.service $(SLNDIR)/.env
+generated/$(APP_INSTALL_PREFIX)yavsc%.service: generated/ template.service Makefile .$(APP_INSTALL_ENV).env
 	@cat template.service | APP_NAME="$*" \
 	DESTDIR="$(DESTDIR)" \
 	HTTP_HOST="$(HTTP_HOST)" \
 	HTTP_PORT="$($*_PORT)" \
-	APPDIR="$(APPDIR)" \
+	APPDIR="$(APPDIR)/$(call service_subdir,$*)" \
+	APP_BASEDIR="$(APPDIR)" \
 	APP_SYSLOG_ID="$(APP_INSTALL_PREFIX)yavsc$*" \
 	POSTGRES_HOST="$(POSTGRES_HOST)" \
 	POSTGRES_PORT="$(POSTGRES_PORT)" \
@@ -127,6 +131,7 @@ copy-binaries: build_publish_Org build_publish_Blogs build_publish_Api buildCraf
 		do LCAPI=$$(echo $${project}|tr [:upper:] [:lower:]) ; \
 		echo "$${project} -> $${LCAPI}" ; \
 		BINDIR="$(SLNDIR)/src/Yavsc.$${project}/bin/$(CONFIGURATION)/$(DOTNET_FRAMEWORK)/publish" ; \
+		APP_SERVICE_DIR="$(DESTDIR)$(APPDIR)/$${LCAPI}" ; \
 		echo BINDIR: $${BINDIR} ; \
 		rm -f $${BINDIR}/appsettings-$${LCAPI}-dist.json ; \
 		mv -f $${BINDIR}/appsettings-$${LCAPI}.json \
@@ -134,9 +139,17 @@ copy-binaries: build_publish_Org build_publish_Blogs build_publish_Api buildCraf
 		rm -f $${BINDIR}/appsettings-$${LCAPI}.json ; \
 		sync ; \
 		ls $${BINDIR}/appsettings* 2>&1 ; \
-		sudo cp -a $${BINDIR}/* $(DESTDIR)$(APPDIR) ; \
+		sudo install -d "$${APP_SERVICE_DIR}" ; \
+		if sudo test -f "$(DESTDIR)$(APPDIR)/appsettings-$${LCAPI}.json" \
+			&& ! sudo test -e "$${APP_SERVICE_DIR}/appsettings-$${LCAPI}.json"; then \
+			sudo cp -a "$(DESTDIR)$(APPDIR)/appsettings-$${LCAPI}.json" "$${APP_SERVICE_DIR}/" ; \
+		fi ; \
+		sudo cp -a $${BINDIR}/. "$${APP_SERVICE_DIR}" ; \
 	done
-	@sudo chown -R $(USER_AND_GROUP) $(DESTDIR)$(APPDIR)
+	@sudo chown -R $(USER_AND_GROUP) \
+		$(DESTDIR)$(APPDIR)/org \
+		$(DESTDIR)$(APPDIR)/blogs \
+		$(DESTDIR)$(APPDIR)/api
 	@sync
 	
 	BINDIR="$(SLNDIR)/src/PostIt/PostIt.Browser/bin/$(CONFIGURATION)/$(DOTNET_FRAMEWORK)-browser/publish" ; \
@@ -157,7 +170,8 @@ build_publish_%: clean_publish_dir_%
 clean_publish_dir_%:
 	@rm -rf $(SLNDIR)/src/Yavsc.$*/bin/$(CONFIGURATION)/$(DOTNET_FRAMEWORK)/publish
 
-install: copy-binaries copy-services
+install: copy-binaries
+	@$(MAKE) install-services
 	@sudo systemctl daemon-reload
 	@for project in $(APP_PROJECT_NAMES); \
 	do \

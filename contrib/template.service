@@ -13,7 +13,8 @@ Group=yavsc
 WorkingDirectory=$APPDIR
 ExecStart=$APPDIR/Yavsc.$APP_NAME
 Restart=always
-Environment="HOME=$APPDIR"
+Environment="HOME=$APP_BASEDIR"
+Environment="APPDATA=$APP_BASEDIR/data"
 Environment="ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY"
 Environment="ANTHROPIC_MAX_TOKENS=$ANTHROPIC_MAX_TOKENS"
 Environment="ASPNETCORE_Environment=$ENV"

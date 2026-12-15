@@ -266,6 +266,9 @@ public partial class PodcastsPageViewModel : ViewModelBase
     public IAsyncRelayCommand DeactivateObsCommand { get; }
     public override bool CanNavigateNext { get => false; protected set { } }
     public override bool CanNavigatePrevious { get => !IsBroadcasting; protected set { } }
+    public PodcastPreparationViewModel Preparation { get; }
+    public PodcastLiveViewModel Live { get; }
+    public PodcastReplaysViewModel Replays { get; }
 
     public PodcastsPageViewModel(PodcastApiClient client, YavscApiClient api, SessionStatusViewModel session)
     {
@@ -327,6 +330,9 @@ public partial class PodcastsPageViewModel : ViewModelBase
             RestoreDeviceSelection();
         }
         finally { _restoringPreferences = false; }
+        Preparation = new PodcastPreparationViewModel(this);
+        Live = new PodcastLiveViewModel(this);
+        Replays = new PodcastReplaysViewModel(this);
     }
 
     private void RestoreDeviceSelection()

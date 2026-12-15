@@ -69,6 +69,7 @@
       "type": "coreclr",
       "request": "launch",
       "program": "${workspaceFolder}/src/Yavsc.Org/bin/Debug/${input:DotnetSdkVersion}/Yavsc.Org.dll",
+      "preLaunchTask": "build-web-yavsc-org",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },

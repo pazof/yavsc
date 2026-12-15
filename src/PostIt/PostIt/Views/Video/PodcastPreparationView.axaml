@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PostIt.ViewModels"
+             x:Class="PostIt.Views.Video.PodcastPreparationView"
+             x:DataType="vm:PodcastPreparationViewModel">
+    <StackPanel Spacing="8" IsEnabled="{Binding !IsBroadcasting}">
+        <TextBlock Text="Preparer une emission" FontWeight="SemiBold" />
+        <TextBox Text="{Binding Title, Mode=TwoWay}" PlaceholderText="Titre de l'emission" MaxLength="160" />
+        <TextBlock Text="Debut prevu (heure locale)" />
+        <DatePicker SelectedDate="{Binding ScheduledDate, Mode=TwoWay}" />
+        <TimePicker SelectedTime="{Binding ScheduledTime, Mode=TwoWay}" />
+        <TextBlock Text="Duree prevue en minutes" />
+        <NumericUpDown Value="{Binding PlannedDurationMinutes, Mode=TwoWay}"
+                       Minimum="1" Maximum="2147483647" Increment="1" />
+        <CheckBox Content="Publier une annonce visible sans connexion sur Yavsc.Org"
+                  IsChecked="{Binding PublishAnnouncement, Mode=TwoWay}" />
+        <TextBox Text="{Binding Announcement, Mode=TwoWay}" MaxLength="1023" AcceptsReturn="True"
+                 IsVisible="{Binding PublishAnnouncement}"
+                 PlaceholderText="Annonce publique (ne pas inclure d'informations privees)" />
+        <CheckBox Content="Raffiner le replay avant publication (desktop et Android, pas OBS)"
+                  IsChecked="{Binding RefineReplay, Mode=TwoWay}" />
+        <StackPanel Spacing="4" IsVisible="{Binding RefineReplay}">
+            <TextBlock Text="Le replay reste prive jusqu'a votre publication. Conservation des originaux apres la fin du direct, en jours (0 : suppression des la publication) :"
+                       TextWrapping="Wrap" />
+            <NumericUpDown Value="{Binding RetentionDays, Mode=TwoWay}" Minimum="0"
+                           Maximum="{Binding MaxRetentionDays}" Increment="1" FormatString="0" />
+            <TextBlock Text="Une emission jamais publiee a l'echeance est supprimee." TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock Text="Sans annonce, la preparation est privee. Les horaires sont previsionnels : demarrage et arret manuels. L'ecoute reste reservee aux utilisateurs connectes."
+                   TextWrapping="Wrap" />
+        <WrapPanel>
+            <Button Content="Nouvelle emission / direct immediat" Command="{Binding NewPlanCommand}" Margin="0,0,8,8" />
+            <Button Content="Preparer une nouvelle emission" Command="{Binding PrepareCommand}" Margin="0,0,8,8" />
+            <Button Content="Enregistrer les modifications de l'emission selectionnee" Command="{Binding UpdatePlanCommand}" />
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

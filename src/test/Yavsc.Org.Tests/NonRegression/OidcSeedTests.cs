@@ -24,6 +24,7 @@ namespace Yavsc
     /// </summary>
     [Trait("Category", "non-reg")]
     [Trait("regression", "OIDC seed")]
+    [Collection("Yavsc Server")]
     public class OidcSeedTests
     {
         // Identity scopes that IdentityServer8 manages on its own. They

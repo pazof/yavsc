@@ -1,6 +1,20 @@
 
 # Changelog
 
+## [1.0.8-rc40] - unstable
+
+### Added
+
+* [PostIt/Podcasts] Separate live preparation, device/OBS broadcasting, and replay catalogue into dedicated ViewModel/View pairs while retaining the shared podcast page lifecycle and selection.
+
+### Fixed
+
+* [Yavsc.Org/Tests] Serialize OIDC seed tests with the shared Yavsc server collection to prevent parallel fixture environment interference.
+
+* [Yavsc/Deployment] Install Org, API, and Blogs into isolated `$APPDIR/{org,api,blogs}` directories and regenerate their systemd units during reinstallation, preventing shared dependency overwrites.
+
+* [Yavsc.Org/Debug] Build the backend before launching the VS Code debugger, preventing cached missing-assembly failures after target-framework or package transitions.
+
 ## [1.0.8-rc39] - unstable
 
 * Fixes the login mandatory default Url
