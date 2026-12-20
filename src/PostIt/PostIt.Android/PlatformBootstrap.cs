@@ -41,6 +41,7 @@ internal static class PlatformBootstrap
             Platform.GetPodcastCaptureDevices = AndroidPodcastCapture.GetDevices;
             Platform.RequestPodcastPermissionsAsync = AndroidPodcastCapture.RequestPermissionsAsync;
             Platform.CreatePodcastCaptureAsync = AndroidPodcastCapture.StartAsync;
+            Platform.CreateAudioPodcastCaptureAsync = AndroidPodcastCapture.StartAudioPodcastAsync;
             Platform.CreatePodcastPreviewAsync = AndroidPodcastCapture.StartPreviewAsync;
             Platform.CreateBlurredPodcastCaptureAsync = AndroidPodcastCapture.StartBlurredAsync;
             Platform.CreateBlurredPodcastPreviewAsync = AndroidPodcastCapture.StartBlurredPreviewAsync;

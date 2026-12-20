@@ -22,6 +22,12 @@ public partial class VideoPageViewModel(Uri source, string mimeType, Uri? extern
     public string MimeType { get; } = mimeType;
     public PodcastApiClient? PodcastClient { get; init; }
     public PodcastResponse? Podcast { get; set; }
+    public bool IsAudioOnly => Podcast?.AudioOnly == true;
+    public string AudioOwnerDisplayName => string.IsNullOrWhiteSpace(Podcast?.OwnerFullName)
+        ? Podcast?.OwnerName ?? ""
+        : string.IsNullOrWhiteSpace(Podcast.OwnerName)
+            ? Podcast.OwnerFullName
+            : $"{Podcast.OwnerFullName} (@{Podcast.OwnerName})";
 
     public ObservableCollection<PodcastChapterItem> Chapters { get; } = new();
     public bool HasChapters => Chapters.Count > 0;

@@ -14,6 +14,8 @@ using Android.OS;
 using Android.Views;
 using Microsoft.Win32.SafeHandles;
 using PostIt.Services;
+using Avalonia.Controls;
+using Avalonia.Media.Imaging;
 using Stream = System.IO.Stream;
 
 namespace PostIt.Android.Services;
@@ -90,6 +92,30 @@ internal sealed class AndroidPodcastCapture : IPodcastCapture
     public static async Task<IPodcastCapture> StartBlurredAsync(string camera, string? microphone, string directory, CancellationToken ct)
         => await StartCoreAsync(camera, microphone,
             (stream, token) => new TransportStreamCapture(directory).RunAsync(stream, token), null, null, ct, true);
+
+    public static async Task<IPodcastCapture> StartAudioPodcastAsync(
+        string imagePath, string? microphone, string directory, CancellationToken ct)
+    {
+        if (microphone != "microphone")
+            throw new ArgumentException("Choisissez le microphone Android.", nameof(microphone));
+        LibVlcPodcastCapture? encoder = null;
+        var microphoneCapture = await StartCoreAsync(null, microphone, null,
+            (fd, token) =>
+            {
+                ct.ThrowIfCancellationRequested();
+                encoder = new LibVlcPodcastCapture(
+                    vlc => LibVlcLanCallMedia.CreateAvatarMedia(vlc, imagePath, $"fd/aac://{fd}"),
+                    directory);
+                return Task.CompletedTask;
+            },
+            () => encoder?.StopAsync() ?? Task.CompletedTask, ct, false);
+        if (encoder is null)
+        {
+            await microphoneCapture.DisposeAsync();
+            throw new InvalidOperationException("Encodeur du direct audio indisponible.");
+        }
+        return new AudioPodcastCapture(microphoneCapture, encoder, imagePath);
+    }
 
     public static Task<IPodcastCapture> StartPreviewAsync(string camera, CancellationToken ct) => StartPreviewAsync(camera, ct, false);
     public static Task<IPodcastCapture> StartBlurredPreviewAsync(string camera, CancellationToken ct) => StartPreviewAsync(camera, ct, true);
@@ -365,6 +391,49 @@ internal sealed class AndroidPodcastCapture : IPodcastCapture
                     await rotator.SetRotationAsync(capture.GetRotation());
             }
             catch (Exception ex) { capture.Fail(ex); }
+        }
+    }
+
+    private sealed class AudioPodcastCapture : IPodcastCapture
+    {
+        private readonly IPodcastCapture _microphone;
+        private readonly IPodcastCapture _encoder;
+        private readonly Bitmap _avatar;
+        public Control Preview { get; }
+        public Task Completion { get; }
+
+        public AudioPodcastCapture(IPodcastCapture microphone, IPodcastCapture encoder, string imagePath)
+        {
+            _microphone = microphone;
+            _encoder = encoder;
+            _avatar = new Bitmap(imagePath);
+            Preview = new Avalonia.Controls.Image { Source = _avatar };
+            Completion = ObserveCompletionAsync();
+        }
+
+        public async Task StopAsync()
+        {
+            try { await _encoder.StopAsync(); }
+            finally { await _microphone.StopAsync(); }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                try { await _encoder.DisposeAsync(); }
+                finally { await _microphone.DisposeAsync(); }
+            }
+            finally
+            {
+                _avatar.Dispose();
+            }
+        }
+
+        private async Task ObserveCompletionAsync()
+        {
+            var first = await Task.WhenAny(_microphone.Completion, _encoder.Completion);
+            await first;
         }
     }
 

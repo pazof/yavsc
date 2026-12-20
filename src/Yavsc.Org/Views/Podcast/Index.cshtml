@@ -31,6 +31,8 @@ else
         @foreach (var podcast in Model.Podcasts)
         {
             var ready = podcast.State == PodcastState.Completed && podcast.Replay?.State == PodcastReplayState.Ready;
+            var ownerDisplayName = string.IsNullOrWhiteSpace(podcast.OwnerFullName)
+                ? podcast.OwnerName : podcast.OwnerFullName;
             var stateLabel = podcast.State switch
             {
                 PodcastState.Live => Localizer["En direct"],
@@ -46,7 +48,7 @@ else
                             <span class="badge @(podcast.State == PodcastState.Live ? "bg-danger" : "bg-secondary")">@stateLabel</span>
                         </div>
                         <p class="text-muted">
-                            @podcast.OwnerName · <time datetime="@podcast.CreatedAt.ToString("O")">@podcast.CreatedAt.ToLocalTime().ToString("g")</time>
+                            @ownerDisplayName (@podcast.OwnerName) · <time datetime="@podcast.CreatedAt.ToString("O")">@podcast.CreatedAt.ToLocalTime().ToString("g")</time>
                         </p>
                         <p>@Localizer["Durée : {0} s", podcast.DurationSeconds.ToString("0.##")]</p>
                         @if (podcast.ScheduledStartAt.HasValue)
@@ -59,13 +61,35 @@ else
                         }
                         else if (ready || podcast.SegmentCount > 0)
                         {
-                            <video controls playsinline preload="none" class="w-100"
-                                   aria-label="@podcast.Title" data-podcast-player
-                                   data-hls="@(!ready ? "true" : "false")">
-                                <source src="@(ready ? Url.Action("Replay", new { id = podcast.Id }) : Url.Action("Playlist", new { id = podcast.Id }))"
-                                        type="@(ready ? "video/mp4" : "application/vnd.apple.mpegurl")" />
-                                @Localizer["Votre navigateur ne prend pas en charge la lecture vidéo."]
-                            </video>
+                            @if (podcast.AudioOnly)
+                            {
+                                <div class="text-center rounded bg-dark text-light p-4 mb-2">
+                                    <img src="@($"/avatars/{Uri.EscapeDataString(podcast.OwnerName)}.s.png")"
+                                         alt="@ownerDisplayName" width="160" height="160"
+                                         class="rounded-circle object-fit-cover mb-3"
+                                         onerror="this.onerror=null;this.src='/images/Users/icon_user.png'" />
+                                    <h3 class="h4 mb-1">@ownerDisplayName</h3>
+                                    <p class="mb-0">@@@podcast.OwnerName</p>
+                                    <p class="text-secondary mb-0">@Localizer["Direct audio uniquement"]</p>
+                                </div>
+                                <audio controls preload="none" class="w-100"
+                                       aria-label="@podcast.Title" data-podcast-player
+                                       data-hls="@(!ready ? "true" : "false")">
+                                    <source src="@(ready ? Url.Action("Replay", new { id = podcast.Id }) : Url.Action("Playlist", new { id = podcast.Id }))"
+                                            type="@(ready ? "video/mp4" : "application/vnd.apple.mpegurl")" />
+                                    @Localizer["Votre navigateur ne prend pas en charge la lecture audio."]
+                                </audio>
+                            }
+                            else
+                            {
+                                <video controls playsinline preload="none" class="w-100"
+                                       aria-label="@podcast.Title" data-podcast-player
+                                       data-hls="@(!ready ? "true" : "false")">
+                                    <source src="@(ready ? Url.Action("Replay", new { id = podcast.Id }) : Url.Action("Playlist", new { id = podcast.Id }))"
+                                            type="@(ready ? "video/mp4" : "application/vnd.apple.mpegurl")" />
+                                    @Localizer["Votre navigateur ne prend pas en charge la lecture vidéo."]
+                                </video>
+                            }
                             @if (ready && podcast.Chapters.Count > 0)
                             {
                                 <nav class="mt-2" aria-label="@Localizer["Chapitres de {0}", podcast.Title]">

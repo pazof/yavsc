@@ -8,6 +8,8 @@ using Yavsc.Api.Middleware;
 using Yavsc.Api.Services;
 using Yavsc.Server.Helpers;
 using Yavsc.Services;
+using Yavsc.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace Yavsc.ApiControllers;
 
@@ -17,7 +19,8 @@ namespace Yavsc.ApiControllers;
 [Authorize(Policy = "ApiScope")]
 [Route(Constants.APIPrefix + "/podcasts")]
 [TypeFilter(typeof(PodcastExceptionFilter))]
-public sealed class PodcastController(ILiveProcessor processor, IPodcastScheduleService schedule) : ControllerBase
+public sealed class PodcastController(ILiveProcessor processor, IPodcastScheduleService schedule,
+    ApplicationDbContext db) : ControllerBase
 {
     /// <summary>Lists live broadcasts and retained replays for signed-in listeners.</summary>
     [HttpGet]
@@ -60,8 +63,10 @@ public sealed class PodcastController(ILiveProcessor processor, IPodcastSchedule
     {
         var ownerId = User.GetUserId();
         if (string.IsNullOrWhiteSpace(ownerId)) return Unauthorized();
-        var response = await processor.CreateAsync(ownerId, User.Identity?.Name ?? ownerId, request.Title, ct,
-            refineReplay: request.RefineReplay, retentionDays: request.RetentionDays);
+        var owner = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == ownerId, ct);
+        var response = await processor.CreateAsync(ownerId, owner?.UserName ?? User.Identity?.Name ?? ownerId,
+            request.Title, ct, refineReplay: request.RefineReplay, retentionDays: request.RetentionDays,
+            audioOnly: request.AudioOnly, ownerFullName: owner?.FullName);
         return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
     }
 

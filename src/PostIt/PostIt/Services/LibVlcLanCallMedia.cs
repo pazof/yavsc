@@ -103,7 +103,7 @@ public sealed class LibVlcLanCallMedia : IAsyncDisposable
     public Task StartAvatarSendingAsync(LanCallEndpoint remote, string imagePath, string audioSource, CancellationToken ct) =>
         StartSendingAsync(remote, vlc => CreateAvatarMedia(vlc, imagePath, audioSource), false, ct);
 
-    internal static Media CreateAvatarMedia(LibVLC vlc, string imagePath, string audioSource)
+    public static Media CreateAvatarMedia(LibVLC vlc, string imagePath, string audioSource)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(audioSource);

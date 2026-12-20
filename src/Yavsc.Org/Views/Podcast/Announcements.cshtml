@@ -12,7 +12,15 @@
     <article class="card my-3">
         <div class="card-body">
             <h2 class="h4">@announcement.Title</h2>
-            <p>@announcement.OwnerName</p>
+            <p>
+                @(string.IsNullOrWhiteSpace(announcement.OwnerFullName)
+                    ? announcement.OwnerName
+                    : $"{announcement.OwnerFullName} (@{announcement.OwnerName})")
+                @if (announcement.AudioOnly)
+                {
+                    <span class="badge bg-secondary ms-2">@Localizer["Audio uniquement"]</span>
+                }
+            </p>
             <p><time datetime="@announcement.ScheduledStartAt.ToString("O")">@announcement.ScheduledStartAt.ToString("u")</time>
                 · @Localizer["Duree prevue : {0} min", announcement.PlannedDurationMinutes]</p>
             <p style="white-space: pre-wrap">@announcement.Announcement</p>

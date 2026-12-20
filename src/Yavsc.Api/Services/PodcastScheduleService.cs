@@ -63,6 +63,7 @@ public sealed class PodcastScheduleService(ApplicationDbContext db, ILiveProcess
             flow.PublicAnnouncement = request.PublicAnnouncement?.Trim() ?? "";
             flow.RefineReplay = request.RefineReplay;
             flow.RetentionDays = request.RetentionDays;
+            flow.AudioOnly = request.AudioOnly;
             await db.SaveChangesAsync(ct);
             await db.Entry(flow).Reference(f => f.Owner).LoadAsync(ct);
             return Planned(flow);
@@ -94,7 +95,8 @@ public sealed class PodcastScheduleService(ApplicationDbContext db, ILiveProcess
                     throw new PodcastException(404, "Les medias de cette emission sont introuvables.");
                 // OBS composes and finalizes its own content: refinement only applies to PostIt captures.
                 var podcast = await processor.CreateAsync(ownerId, flow.Owner.UserName ?? ownerId, flow.Title, ct, id,
-                    refineReplay: flow.RefineReplay && !obsConnectionId.HasValue, retentionDays: flow.RetentionDays);
+                    refineReplay: flow.RefineReplay && !obsConnectionId.HasValue, retentionDays: flow.RetentionDays,
+                    audioOnly: flow.AudioOnly, ownerFullName: flow.Owner.FullName);
                 flow.StartedAt ??= podcast.CreatedAt;
                 await db.SaveChangesAsync(ct);
                 return Enrich(podcast, flow);
@@ -141,7 +143,7 @@ public sealed class PodcastScheduleService(ApplicationDbContext db, ILiveProcess
                 && f.PlannedDurationMinutes != null && f.PublicAnnouncement != "").ToListAsync(ct);
         return flows.OrderBy(f => f.ScheduledStartAt).Select(f => new PodcastAnnouncementResponse(
             f.PodcastId!.Value, f.Title, f.Owner.UserName ?? f.OwnerId, f.ScheduledStartAt!.Value,
-            f.PlannedDurationMinutes!.Value, f.PublicAnnouncement)).ToArray();
+            f.PlannedDurationMinutes!.Value, f.PublicAnnouncement, f.AudioOnly, f.Owner.FullName)).ToArray();
     }
 
     public async Task DeleteAsync(Guid id, string ownerId, CancellationToken ct)
@@ -202,13 +204,15 @@ public sealed class PodcastScheduleService(ApplicationDbContext db, ILiveProcess
         flow.PodcastId!.Value, flow.Title, flow.OwnerId, flow.Owner.UserName ?? flow.OwnerId,
         flow.PreparedAt!.Value, flow.PreparedAt.Value, PodcastState.Planned, 0, 0, 0)
     {
-        RefineReplay = flow.RefineReplay && flow.ObsKeyHash is null, RetentionDays = flow.RetentionDays
+        RefineReplay = flow.RefineReplay && flow.ObsKeyHash is null, RetentionDays = flow.RetentionDays,
+        AudioOnly = flow.AudioOnly, OwnerFullName = flow.Owner.FullName
     }, flow);
 
     private static PodcastResponse Enrich(PodcastResponse podcast, LiveFlow flow) => podcast with
     {
         FlowId = flow.Id, ScheduledStartAt = flow.ScheduledStartAt,
         PlannedDurationMinutes = flow.PlannedDurationMinutes,
-        PublicAnnouncement = string.IsNullOrEmpty(flow.PublicAnnouncement) ? null : flow.PublicAnnouncement
+        PublicAnnouncement = string.IsNullOrEmpty(flow.PublicAnnouncement) ? null : flow.PublicAnnouncement,
+        AudioOnly = flow.AudioOnly, OwnerFullName = flow.Owner.FullName
     };
 }

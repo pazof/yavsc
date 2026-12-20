@@ -6,7 +6,7 @@ using Avalonia.Threading;
 
 namespace PostIt.Services;
 
-internal sealed class LibVlcPodcastCapture : IPodcastCapture
+public sealed class LibVlcPodcastCapture : IPodcastCapture
 {
     private readonly LibVLC _vlc;
     private readonly Media _media;

@@ -104,13 +104,14 @@ public sealed class PodcastScheduleTests(AvaloniaUiFixture ui)
             var vm = new PodcastsPageViewModel(new PodcastApiClient(api, () => "https://api.example/"), api, session)
             {
                 Title = "Concert", ScheduledDate = DateTimeOffset.Now.AddDays(7),
-                ScheduledTime = new TimeSpan(14, 15, 0), PlannedDurationMinutes = 90
+                ScheduledTime = new TimeSpan(14, 15, 0), PlannedDurationMinutes = 90, AudioOnly = true
             };
             Assert.True(vm.PrepareCommand.CanExecute(null));
             await vm.PrepareCommand.ExecuteAsync(null);
             Assert.Equal(HttpMethod.Post, api.SavedMethod);
             Assert.EndsWith("/podcasts/planned", api.SavedPath);
             Assert.Equal(90, api.Saved?.PlannedDurationMinutes);
+            Assert.True(api.Saved?.AudioOnly);
             Assert.Null(api.Saved?.PublicAnnouncement);
             Assert.Equal(14, api.Saved?.ScheduledStartAt.Hour);
             Assert.Equal(PodcastState.Planned, vm.SelectedPodcast?.State);
@@ -137,6 +138,8 @@ public sealed class PodcastScheduleTests(AvaloniaUiFixture ui)
             vm.SelectedPodcast = api.Plan with { Title = "Titre programme distinct" };
             Assert.Equal("Titre programme distinct", vm.Title);
             Assert.Equal("Nouveau titre", api.Settings.PodcastDefaultTitle);
+            vm.SelectedPodcast = api.Plan with { AudioOnly = false };
+            Assert.False(vm.AudioOnly);
             vm.NewPlanCommand.Execute(null);
             Assert.Equal("Nouveau titre", vm.Title);
         }
@@ -299,7 +302,7 @@ public sealed class PodcastScheduleTests(AvaloniaUiFixture ui)
                 {
                     Title = Saved.Title, ScheduledStartAt = Saved.ScheduledStartAt,
                     PlannedDurationMinutes = Saved.PlannedDurationMinutes, PublicAnnouncement = Saved.PublicAnnouncement,
-                    RefineReplay = Saved.RefineReplay, RetentionDays = Saved.RetentionDays
+                    RefineReplay = Saved.RefineReplay, RetentionDays = Saved.RetentionDays, AudioOnly = Saved.AudioOnly
                 };
                 response = Plan;
             }

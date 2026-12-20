@@ -13,6 +13,42 @@ namespace PostIt.Tests;
 [Collection(AvaloniaUiCollection.Name)]
 public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
 {
+    [Fact]
+    public Task Audio_only_broadcast_needs_only_a_microphone_and_no_camera_preview()
+        => ui.RunAsync(async () =>
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"postit-audio-live-{Guid.NewGuid():N}");
+        var previousDevices = Platform.GetPodcastCaptureDevices;
+        var store = new TokenStore(path);
+        store.Save(new RefreshTokenRecord("access", "refresh", DateTimeOffset.UtcNow.AddHours(1)));
+        await using var api = new YavscApiClient(new Settings(path + ".settings"), store);
+        try
+        {
+            Platform.GetPodcastCaptureDevices = () =>
+                new([new("Camera", "camera")], [new("Sans microphone", ""), new("Mic", "microphone")]);
+            var session = new SessionStatusViewModel { Api = api };
+            session.Refresh();
+            var vm = new PodcastsPageViewModel(
+                new PodcastApiClient(new Transport(), () => "https://api.example/"), api, session)
+            {
+                AudioOnly = true, Title = "Emission audio"
+            };
+            vm.DetectDevicesCommand.Execute(null);
+            vm.SelectedCamera = null;
+            vm.SelectedMicrophone = vm.Microphones.Single(m => m.Value == "microphone");
+
+            Assert.True(vm.StartCommand.CanExecute(null));
+            Assert.False(vm.PreviewCommand.CanExecute(null));
+            Assert.False(vm.SupportsPodcastBackgroundBlur);
+        }
+        finally
+        {
+            Platform.GetPodcastCaptureDevices = previousDevices;
+            File.Delete(path);
+            File.Delete(path + ".settings");
+        }
+    }, TestContext.Current.CancellationToken);
+
     [Theory]
     [InlineData("stop")]
     [InlineData("leave")]

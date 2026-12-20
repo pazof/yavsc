@@ -38,7 +38,7 @@ public sealed class PodcastScheduleTests(ApiWebServerFixture fixture) : IClassFi
     private static PreparePodcastRequest Request(string? announcement = null) => new()
     {
         Title = "Concert prepare", ScheduledStartAt = DateTimeOffset.UtcNow.AddDays(7),
-        PlannedDurationMinutes = 90, PublicAnnouncement = announcement
+        PlannedDurationMinutes = 90, PublicAnnouncement = announcement, AudioOnly = true
     };
 
     private async Task<PodcastResponse> PrepareAsync(HttpClient client, PreparePodcastRequest request)
@@ -63,7 +63,7 @@ public sealed class PodcastScheduleTests(ApiWebServerFixture fixture) : IClassFi
         Assert.DoesNotContain(items!, p => p.Id == privatePlan.Id);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         Assert.All(json.RootElement.EnumerateArray(), item =>
-            Assert.Equal(new[] { "announcement", "id", "ownerName", "plannedDurationMinutes", "scheduledStartAt", "title" },
+            Assert.Equal(new[] { "announcement", "audioOnly", "id", "ownerName", "plannedDurationMinutes", "scheduledStartAt", "title" },
                 item.EnumerateObject().Select(p => p.Name).Order().ToArray()));
         using var update = await owner.PutAsJsonAsync($"/api/v1/podcasts/{publicPlan.Id}/planned", Request(), Ct);
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
@@ -92,6 +92,7 @@ public sealed class PodcastScheduleTests(ApiWebServerFixture fixture) : IClassFi
                     Assert.Equal(PodcastState.Live, live?.State);
                     Assert.Equal(plan.FlowId, live?.FlowId);
                     Assert.Equal(plan.ScheduledStartAt, live?.ScheduledStartAt);
+                    Assert.True(live?.AudioOnly);
                 }
             }
             using var edit = await owner.PutAsJsonAsync(path + "/planned", Request(), Ct);

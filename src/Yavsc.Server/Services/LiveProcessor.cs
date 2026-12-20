@@ -45,7 +45,8 @@ public sealed class LiveProcessor : ILiveProcessor, IDisposable
     }
 
     public async Task<PodcastResponse> CreateAsync(string ownerId, string ownerName, string title, CancellationToken ct,
-        Guid? id = null, bool refineReplay = false, int retentionDays = PodcastRetention.DefaultDays)
+        Guid? id = null, bool refineReplay = false, int retentionDays = PodcastRetention.DefaultDays,
+        bool audioOnly = false, string? ownerFullName = null)
     {
         if (string.IsNullOrWhiteSpace(ownerId) || string.IsNullOrWhiteSpace(title) || title.Trim().Length > 160)
             throw new PodcastException(400, "Un titre de 1 a 160 caracteres et un utilisateur sont requis.");
@@ -70,7 +71,11 @@ public sealed class LiveProcessor : ILiveProcessor, IDisposable
                 throw new PodcastException(413, "Nombre maximal de podcasts atteint. Supprimez un ancien replay.");
             var now = _clock.GetUtcNow();
             var podcast = new PodcastResponse(id ?? Guid.NewGuid(), title.Trim(), ownerId, ownerName,
-                now, now, PodcastState.Live, 0, 0, 0) { RefineReplay = refineReplay, RetentionDays = retentionDays };
+                now, now, PodcastState.Live, 0, 0, 0)
+            {
+                RefineReplay = refineReplay, RetentionDays = retentionDays,
+                AudioOnly = audioOnly, OwnerFullName = ownerFullName
+            };
             var document = new Document(new(podcast, Array.Empty<PodcastSegmentResponse>()), Array.Empty<string>());
             Directory.CreateDirectory(DirectoryFor(podcast.Id));
             await SaveAsync(document, ct);

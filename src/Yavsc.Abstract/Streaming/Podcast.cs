@@ -76,6 +76,8 @@ public sealed record CreatePodcastRequest
     /// <summary>Days the originals and draft of a refined replay are kept after the live; 0 deletes them on publication.</summary>
     [Range(0, PodcastRetention.MaxDays)]
     public int RetentionDays { get; init; } = PodcastRetention.DefaultDays;
+    /// <summary>Replaces the camera feed with the owner's avatar presentation.</summary>
+    public bool AudioOnly { get; init; }
 }
 
 /// <summary>Retention bounds of the originals and draft of a refined replay.</summary>
@@ -100,12 +102,15 @@ public sealed record PreparePodcastRequest
     /// <summary>Days the originals and draft of a refined replay are kept after the live; 0 deletes them on publication.</summary>
     [Range(0, PodcastRetention.MaxDays)]
     public int RetentionDays { get; init; } = PodcastRetention.DefaultDays;
+    /// <summary>Replaces the camera feed with the owner's avatar presentation.</summary>
+    public bool AudioOnly { get; init; }
 }
 
 /// <summary>Public presentation only; never includes playback addresses or private metadata.</summary>
 public sealed record PodcastAnnouncementResponse(
     Guid Id, string Title, string OwnerName, DateTimeOffset ScheduledStartAt,
-    int PlannedDurationMinutes, string Announcement);
+    int PlannedDurationMinutes, string Announcement, bool AudioOnly = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OwnerFullName = null);
 
 /// <summary>A broadcast available to authenticated listeners.</summary>
 public sealed record PodcastResponse(
@@ -133,6 +138,11 @@ public sealed record PodcastResponse(
     public bool OriginalsDeleted { get; init; }
     /// <summary>Chapters of the published refined replay, in the timeline of its MP4.</summary>
     public IReadOnlyList<PodcastChapter> Chapters { get; init; } = [];
+    /// <summary>Whether this emission presents the owner's avatar instead of a camera feed.</summary>
+    public bool AudioOnly { get; init; }
+    /// <summary>The owner's public full name, when configured.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OwnerFullName { get; init; }
 }
 
 /// <summary>An independently decodable MPEG-TS HLS segment.</summary>

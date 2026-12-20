@@ -1,17 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LibVLCSharp.Shared;
 using PostIt.Services;
+using PostIt.Helpers;
 using Yavsc.Abstract.Identity;
 using Yavsc.Abstract.Streaming;
 using Yavsc.Api.Client;
@@ -40,12 +44,16 @@ public partial class PodcastsPageViewModel : ViewModelBase
     private Guid? _obsPodcastId;
     private int _obsVersion;
     private bool _openingSection;
+    private bool _audioOnly;
+    private string? _ownerName;
+    private string? _ownerFullName;
+    private string? _audioAvatarPath;
     [ObservableProperty] public partial string ObsServerUrl { get; set; } = "";
     [ObservableProperty] public partial string ObsStreamKey { get; set; } = "";
     [ObservableProperty] public partial string ObsStatus { get; set; } = "";
     private IDisposable? _screenAwake;
     public bool SupportsCaptureScreenAwake => OperatingSystem.IsAndroid();
-    public bool SupportsPodcastBackgroundBlur => Platform.CreateBlurredPodcastCaptureAsync is not null
+    public bool SupportsPodcastBackgroundBlur => !AudioOnly && Platform.CreateBlurredPodcastCaptureAsync is not null
         && Platform.CreateBlurredPodcastPreviewAsync is not null;
     public bool CanChangePodcastBackgroundBlur => !IsCapturing && !IsBusy;
     public bool BlurPodcastBackground
@@ -92,6 +100,30 @@ public partial class PodcastsPageViewModel : ViewModelBase
     public bool IsPreviewing => _previewCapture is not null;
     public bool IsCapturing => IsPreviewing || IsBroadcasting;
     public bool HasCapturePreview => CapturePreview is not null;
+    public bool AudioOnly
+    {
+        get => _audioOnly;
+        set
+        {
+            if (!SetProperty(ref _audioOnly, value)) return;
+            OnPropertyChanged(nameof(SupportsPodcastBackgroundBlur));
+            UpdateCommands();
+        }
+    }
+    public string OwnerDisplayName => string.IsNullOrWhiteSpace(_ownerFullName)
+        ? _ownerName ?? ""
+        : string.IsNullOrWhiteSpace(_ownerName) ? _ownerFullName : $"{_ownerFullName} (@{_ownerName})";
+    public string OwnerAvatarUrl
+    {
+        get
+        {
+            var root = new Uri(_api.Settings.Authentication.Authority.TrimEnd('/') + "/");
+            var path = string.IsNullOrWhiteSpace(_ownerName)
+                ? "images/Users/icon_user.png"
+                : $"avatars/{Uri.EscapeDataString(_ownerName)}.png";
+            return new Uri(root, path).AbsoluteUri;
+        }
+    }
     public Control? CapturePreview
     {
         get => _capturePreview;
@@ -240,6 +272,7 @@ public partial class PodcastsPageViewModel : ViewModelBase
                 PublishAnnouncement = !string.IsNullOrEmpty(Announcement);
                 RefineReplay = value.RefineReplay;
                 RetentionDays = value.RetentionDays;
+                AudioOnly = value.AudioOnly;
             }
             OnPropertyChanged(nameof(DraftSummary));
             OnPropertyChanged(nameof(HasDraftSummary));
@@ -288,11 +321,13 @@ public partial class PodcastsPageViewModel : ViewModelBase
                 && SelectedPodcast is { FlowId: not null } p && p.OwnerId == _ownerId);
         DetectDevicesCommand = new RelayCommand(DetectDevices, () => CanBroadcast && !IsCapturing && !IsBusy);
         PreviewCommand = new AsyncRelayCommand(StartPreviewAsync,
-            () => CanBroadcast && !IsCapturing && !IsBusy && _session.IsLoggedIn && SelectedCamera is not null);
+            () => CanBroadcast && !AudioOnly && !IsCapturing && !IsBusy && _session.IsLoggedIn
+                && SelectedCamera is not null);
         StopPreviewCommand = new AsyncRelayCommand(() => StopPreviewAsync(), () => IsPreviewing && !IsBusy);
         StartCommand = new AsyncRelayCommand(StartAsync,
             () => CanBroadcast && !IsBroadcasting && !IsBusy && _session.IsLoggedIn
-                && SelectedCamera is not null && !string.IsNullOrWhiteSpace(Title)
+                && (AudioOnly ? SelectedMicrophone is { Value.Length: > 0 } : SelectedCamera is not null)
+                && !string.IsNullOrWhiteSpace(Title)
                 && (SelectedPodcast == null || SelectedPodcast is { State: PodcastState.Planned } p && p.OwnerId == _ownerId));
         PrepareCommand = new AsyncRelayCommand(() => SavePlanAsync(false),
             () => !IsBusy && !IsBroadcasting && _session.IsLoggedIn && !string.IsNullOrWhiteSpace(Title));
@@ -403,9 +438,14 @@ public partial class PodcastsPageViewModel : ViewModelBase
         try
         {
             var profileUrl = new Uri(new Uri(_api.Settings.ApiUrl.TrimEnd('/') + "/"), "account/me");
-            var ownerId = (await _api.CallAsync<Me>(HttpMethod.Get, profileUrl.AbsoluteUri)).UserId;
+            var profile = await _api.CallAsync<Me>(HttpMethod.Get, profileUrl.AbsoluteUri);
+            var ownerId = profile.UserId;
             if (_ownerId != ownerId) ClearObsCredentials();
             _ownerId = ownerId;
+            _ownerName = profile.UserName;
+            _ownerFullName = profile.FullName;
+            OnPropertyChanged(nameof(OwnerDisplayName));
+            OnPropertyChanged(nameof(OwnerAvatarUrl));
             var podcasts = await _client.ListAsync();
             Podcasts.Clear();
             foreach (var podcast in podcasts) Podcasts.Add(podcast);
@@ -441,7 +481,7 @@ public partial class PodcastsPageViewModel : ViewModelBase
                 Title = Title, ScheduledStartAt = start,
                 PlannedDurationMinutes = (int)PlannedDurationMinutes,
                 PublicAnnouncement = PublishAnnouncement ? Announcement : null,
-                RefineReplay = RefineReplay, RetentionDays = retentionDays
+                RefineReplay = RefineReplay, RetentionDays = retentionDays, AudioOnly = AudioOnly
             }, update ? SelectedPodcast?.Id : null, _pageCancellation.Token);
             await RefreshAsync();
             SelectedPodcast = plan;
@@ -666,20 +706,41 @@ public partial class PodcastsPageViewModel : ViewModelBase
             if (!await StopPreviewAsync())
                 throw new InvalidOperationException("Impossible de liberer la camera de previsualisation.");
             _pageCancellation.Token.ThrowIfCancellationRequested();
-            if (SelectedCamera is null) throw new InvalidOperationException("Choisissez une camera.");
-            var camera = SelectedCamera.Value;
-            var request = new CreatePodcastRequest { Title = Title, RefineReplay = RefineReplay, RetentionDays = ValidRetentionDays() };
+            var camera = SelectedCamera?.Value;
+            if (!AudioOnly && camera is null) throw new InvalidOperationException("Choisissez une camera.");
+            var request = new CreatePodcastRequest
+            {
+                Title = Title, RefineReplay = RefineReplay,
+                RetentionDays = ValidRetentionDays(), AudioOnly = AudioOnly
+            };
             var microphone = string.IsNullOrWhiteSpace(SelectedMicrophone?.Value) ? null : SelectedMicrophone.Value;
-            if (Platform.RequestPodcastPermissionsAsync is { } requestPermissions)
+            if (!AudioOnly && Platform.RequestPodcastPermissionsAsync is { } requestPermissions)
                 await requestPermissions(microphone, _pageCancellation.Token);
-            var captureFactory = BlurPodcastBackground && OperatingSystem.IsAndroid()
-                ? Platform.CreateBlurredPodcastCaptureAsync
-                    ?? throw new InvalidOperationException("Le flou d'arriere-plan n'est pas disponible sur cet appareil.")
-                : Platform.CreatePodcastCaptureAsync;
-            _broadcaster = captureFactory is { } createCapture
-                ? await PodcastBroadcaster.StartAsync(_client, request,
-                    (directory, ct) => createCapture(camera, microphone, directory, ct), _pageCancellation.Token, SelectedPodcast?.Id)
-                : await PodcastBroadcaster.StartAsync(_client, request, camera, microphone, _pageCancellation.Token, SelectedPodcast?.Id);
+            if (AudioOnly)
+            {
+                if (microphone is null) throw new InvalidOperationException("Choisissez un microphone.");
+                _audioAvatarPath = await PrepareAudioAvatarAsync(_pageCancellation.Token);
+                var captureFactory = Platform.CreateAudioPodcastCaptureAsync;
+                _broadcaster = captureFactory is { } createAudioCapture
+                    ? await PodcastBroadcaster.StartAsync(_client, request,
+                        (directory, ct) => createAudioCapture(_audioAvatarPath, microphone, directory, ct),
+                        _pageCancellation.Token, SelectedPodcast?.Id)
+                    : await PodcastBroadcaster.StartAudioAsync(
+                        _client, request, _audioAvatarPath, microphone, _pageCancellation.Token, SelectedPodcast?.Id);
+            }
+            else
+            {
+                var captureFactory = BlurPodcastBackground && OperatingSystem.IsAndroid()
+                    ? Platform.CreateBlurredPodcastCaptureAsync
+                        ?? throw new InvalidOperationException("Le flou d'arriere-plan n'est pas disponible sur cet appareil.")
+                    : Platform.CreatePodcastCaptureAsync;
+                _broadcaster = captureFactory is { } createCapture
+                    ? await PodcastBroadcaster.StartAsync(_client, request,
+                        (directory, ct) => createCapture(camera!, microphone, directory, ct),
+                        _pageCancellation.Token, SelectedPodcast?.Id)
+                    : await PodcastBroadcaster.StartAsync(
+                        _client, request, camera!, microphone, _pageCancellation.Token, SelectedPodcast?.Id);
+            }
             _broadcaster.Progress += OnProgress;
             CapturePreview = _broadcaster.Preview;
             _session.LogoutCompleted += OnLogout;
@@ -687,8 +748,53 @@ public partial class PodcastsPageViewModel : ViewModelBase
             Status = "Capture en cours ; attente du premier segment HLS.";
             _ = ObserveAsync(_broadcaster);
         }
-        catch (Exception ex) { Status = $"Demarrage impossible : {ex.Message}"; }
+        catch (Exception ex)
+        {
+            Status = $"Demarrage impossible : {ex.Message}";
+            DeleteAudioAvatar();
+        }
         finally { IsBusy = false; }
+    }
+
+    private async Task<string> PrepareAudioAvatarAsync(CancellationToken ct)
+    {
+        var avatar = await ImageHelper.LoadFromWeb(new Uri(OwnerAvatarUrl), ct);
+        if (avatar is null && !string.IsNullOrWhiteSpace(_ownerName))
+        {
+            var defaultUri = new Uri(new Uri(_api.Settings.Authentication.Authority.TrimEnd('/') + "/"),
+                "images/Users/icon_user.png");
+            avatar = await ImageHelper.LoadFromWeb(defaultUri, ct);
+        }
+        using (avatar)
+        {
+            if (avatar is null)
+                throw new InvalidOperationException("L'avatar et l'image utilisateur par defaut sont indisponibles.");
+            var path = Path.Combine(Path.GetTempPath(), $"postit-podcast-avatar-{Guid.NewGuid():N}.png");
+            try
+            {
+                using var scaled = avatar.CreateScaledBitmap(new PixelSize(640, 640), BitmapInterpolationMode.HighQuality);
+                await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+                scaled.Save(file, PngBitmapEncoderOptions.Default);
+                return path;
+            }
+            catch
+            {
+                if (File.Exists(path)) File.Delete(path);
+                throw;
+            }
+        }
+    }
+
+    private void DeleteAudioAvatar()
+    {
+        if (_audioAvatarPath is null) return;
+        try
+        {
+            if (File.Exists(_audioAvatarPath)) File.Delete(_audioAvatarPath);
+        }
+        catch (IOException ex) { Status += $" Nettoyage de l'avatar impossible : {ex.Message}"; }
+        catch (UnauthorizedAccessException ex) { Status += $" Nettoyage de l'avatar impossible : {ex.Message}"; }
+        finally { _audioAvatarPath = null; }
     }
 
     private void OnProgress(PodcastResponse podcast)
@@ -720,6 +826,7 @@ public partial class PodcastsPageViewModel : ViewModelBase
             catch (Exception ex) { Status += $" Nettoyage : {ex.Message}"; }
             _broadcaster = null;
             IsBroadcasting = false;
+            DeleteAudioAvatar();
         }
     }
 

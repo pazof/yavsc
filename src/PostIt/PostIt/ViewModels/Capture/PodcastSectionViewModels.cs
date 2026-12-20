@@ -32,6 +32,7 @@ public sealed class PodcastPreparationViewModel(PodcastsPageViewModel owner) : P
     public string Announcement { get => Owner.Announcement; set => Owner.Announcement = value; }
     public bool RefineReplay { get => Owner.RefineReplay; set => Owner.RefineReplay = value; }
     public decimal RetentionDays { get => Owner.RetentionDays; set => Owner.RetentionDays = value; }
+    public bool AudioOnly { get => Owner.AudioOnly; set => Owner.AudioOnly = value; }
     public int MaxRetentionDays => Owner.MaxRetentionDays;
     public bool IsBroadcasting => Owner.IsBroadcasting;
     public IAsyncRelayCommand PrepareCommand => Owner.PrepareCommand;
@@ -44,6 +45,9 @@ public sealed class PodcastLiveViewModel(PodcastsPageViewModel owner) : PodcastS
     public bool IsBroadcasting => Owner.IsBroadcasting;
     public bool IsCapturing => Owner.IsCapturing;
     public bool HasCapturePreview => Owner.HasCapturePreview;
+    public bool AudioOnly => Owner.AudioOnly;
+    public string OwnerDisplayName => Owner.OwnerDisplayName;
+    public string OwnerAvatarUrl => Owner.OwnerAvatarUrl;
     public bool CanBroadcast => Owner.CanBroadcast;
     public bool SupportsPodcastBackgroundBlur => Owner.SupportsPodcastBackgroundBlur;
     public bool CanChangePodcastBackgroundBlur => Owner.CanChangePodcastBackgroundBlur;

@@ -14,6 +14,8 @@
         <TextBlock Text="Duree prevue en minutes" />
         <NumericUpDown Value="{Binding PlannedDurationMinutes, Mode=TwoWay}"
                        Minimum="1" Maximum="2147483647" Increment="1" />
+        <CheckBox Content="Direct audio uniquement (avatar, login et nom affiches au lieu de la camera)"
+                  IsChecked="{Binding AudioOnly, Mode=TwoWay}" />
         <CheckBox Content="Publier une annonce visible sans connexion sur Yavsc.Org"
                   IsChecked="{Binding PublishAnnouncement, Mode=TwoWay}" />
         <TextBox Text="{Binding Announcement, Mode=TwoWay}" MaxLength="1023" AcceptsReturn="True"

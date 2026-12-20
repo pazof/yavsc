@@ -21,7 +21,8 @@ namespace Yavsc.Services
         Task<bool> AcceptStream (HttpContext context, ApplicationUser user, string destDir, string fileName);
 
         Task<PodcastResponse> CreateAsync(string ownerId, string ownerName, string title, CancellationToken ct,
-            Guid? id = null, bool refineReplay = false, int retentionDays = PodcastRetention.DefaultDays);
+            Guid? id = null, bool refineReplay = false, int retentionDays = PodcastRetention.DefaultDays,
+            bool audioOnly = false, string? ownerFullName = null);
         Task<IReadOnlyList<PodcastResponse>> ListAsync(CancellationToken ct);
         Task<PodcastManifestResponse> GetAsync(Guid id, CancellationToken ct);
         Task<PodcastResponse> AppendAsync(Guid id, string ownerId, int sequence,

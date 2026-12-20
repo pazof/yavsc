@@ -5,6 +5,8 @@
 
 ### Added
 
+* [Podcasts/Audio] Add audio-only live broadcasts in PostIt: desktop and Android capture only the microphone, replace the camera with the owner's avatar presentation, and keep live/replay identity (login and full name) visible in PostIt and Yavsc.Org. The mode is persisted for planned and immediate broadcasts, exposed to the web catalogue and announcements, and backed by the `PodcastAudioOnly` database migration.
+
 * [PostIt/Podcasts] Split live preparation, device/OBS broadcasting, and replay browsing into dedicated navigable pages and ViewModels while retaining shared state and capture lifecycle.
 
 ### Fixed

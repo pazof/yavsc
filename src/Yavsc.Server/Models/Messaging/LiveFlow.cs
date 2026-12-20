@@ -15,6 +15,8 @@ namespace Yavsc.Models.Streaming
       public DateTimeOffset? PreparedAt { get; set; }
       public DateTimeOffset? StartedAt { get; set; }
       public bool PodcastDeleted { get; set; }
+      /// <summary>Presents the owner's avatar instead of a camera feed.</summary>
+      public bool AudioOnly { get; set; }
       /// <summary>Keeps the replay private until its owner edits and publishes it; ignored for OBS.</summary>
       public bool RefineReplay { get; set; }
       /// <summary>Days the originals and draft of a refined replay are kept after the live (0 to 365).</summary>

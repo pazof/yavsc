@@ -36,6 +36,7 @@ public static class Platform
     public static Func<PodcastCaptureDevices>? GetPodcastCaptureDevices { get; set; }
     public static Func<string?, CancellationToken, Task>? RequestPodcastPermissionsAsync { get; set; }
     public static Func<string, string?, string, CancellationToken, Task<IPodcastCapture>>? CreatePodcastCaptureAsync { get; set; }
+    public static Func<string, string?, string, CancellationToken, Task<IPodcastCapture>>? CreateAudioPodcastCaptureAsync { get; set; }
     public static Func<string, CancellationToken, Task<IPodcastCapture>>? CreatePodcastPreviewAsync { get; set; }
     public static Func<string, string?, string, CancellationToken, Task<IPodcastCapture>>? CreateBlurredPodcastCaptureAsync { get; set; }
     public static Func<string, CancellationToken, Task<IPodcastCapture>>? CreateBlurredPodcastPreviewAsync { get; set; }
