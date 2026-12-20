@@ -13,6 +13,16 @@ namespace PostIt.Tests;
 [Collection(AvaloniaUiCollection.Name)]
 public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
 {
+    [Theory]
+    [InlineData("default", "pulse://default")]
+    [InlineData("pulse://alsa_input.test.analog-stereo", "pulse://alsa_input.test.analog-stereo")]
+    public void Linux_audio_only_capture_uses_a_pulse_media_location(string device, string expected)
+    {
+        if (!OperatingSystem.IsLinux()) return;
+
+        Assert.Equal(expected, LibVlcLanCallMedia.GetDesktopAudioSource(device));
+    }
+
     [Fact]
     public Task Audio_only_broadcast_needs_only_a_microphone_and_no_camera_preview()
         => ui.RunAsync(async () =>

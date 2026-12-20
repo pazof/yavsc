@@ -103,6 +103,37 @@ public sealed class LibVlcLanCallMedia : IAsyncDisposable
     public Task StartAvatarSendingAsync(LanCallEndpoint remote, string imagePath, string audioSource, CancellationToken ct) =>
         StartSendingAsync(remote, vlc => CreateAvatarMedia(vlc, imagePath, audioSource), false, ct);
 
+    public static Media CreateDesktopAudioAvatarMedia(LibVLC vlc, string imagePath, string audioDevice)
+    {
+        var audioSource = GetDesktopAudioSource(audioDevice);
+        if (OperatingSystem.IsLinux())
+            return CreateAvatarMedia(vlc, imagePath, audioSource);
+
+        if (OperatingSystem.IsWindows())
+        {
+            var media = CreateAvatarMedia(vlc, imagePath, audioSource);
+            media.AddOption(":dshow-vdev=none");
+            media.AddOption(":dshow-adev=" + audioDevice);
+            return media;
+        }
+
+        throw new PlatformNotSupportedException("La capture audio desktop requiert Linux ou Windows.");
+    }
+
+    internal static string GetDesktopAudioSource(string audioDevice)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(audioDevice);
+        if (OperatingSystem.IsLinux())
+            return audioDevice.StartsWith("pulse://", StringComparison.Ordinal)
+                ? audioDevice
+                : "pulse://" + audioDevice;
+
+        if (OperatingSystem.IsWindows())
+            return "dshow://";
+
+        throw new PlatformNotSupportedException("La capture audio desktop requiert Linux ou Windows.");
+    }
+
     public static Media CreateAvatarMedia(LibVLC vlc, string imagePath, string audioSource)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
@@ -111,7 +142,8 @@ public sealed class LibVlcLanCallMedia : IAsyncDisposable
         var uri = new Uri(Path.GetFullPath(imagePath)).AbsoluteUri;
         var imageSource = "file/image:" + uri["file:".Length..];
         // Pulse uses wall-clock timestamps; ADTS/file inputs start at zero and clock the image slave.
-        var realtime = audioSource.StartsWith("pulse://", StringComparison.Ordinal);
+        var realtime = audioSource.StartsWith("pulse://", StringComparison.Ordinal)
+            || string.Equals(audioSource, "dshow://", StringComparison.Ordinal);
         var media = new Media(vlc, realtime ? imageSource : audioSource, FromType.FromLocation);
         media.AddOption(":image-duration=-1");
         media.AddOption(":image-fps=30/1");

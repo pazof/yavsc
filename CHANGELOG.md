@@ -11,6 +11,8 @@
 
 ### Fixed
 
+* [PostIt/Podcasts] Convert Linux microphone device identifiers such as `default` to a valid `pulse://` LibVLC MRL for audio-only desktop broadcasts, avoiding the `MRL 'default'` startup failure.
+
 * [Yavsc.Org/Tests] Serialize OIDC seed tests with the shared Yavsc server collection to prevent parallel fixture environment interference.
 
 * [Yavsc/Deployment] Install Org, API, and Blogs into isolated `$APPDIR/{org,api,blogs}` directories and regenerate their systemd units during reinstallation, preventing shared dependency overwrites.

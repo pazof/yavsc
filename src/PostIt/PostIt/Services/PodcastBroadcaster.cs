@@ -61,7 +61,7 @@ public sealed class PodcastBroadcaster : IAsyncDisposable
         string avatarPath, string? microphone, CancellationToken ct, Guid? plannedId = null)
         => await StartAsync(api, request,
             (directory, _) => Task.FromResult<IPodcastCapture>(new LibVlcPodcastCapture(
-                vlc => LibVlcLanCallMedia.CreateAvatarMedia(vlc, avatarPath, microphone
+                vlc => LibVlcLanCallMedia.CreateDesktopAudioAvatarMedia(vlc, avatarPath, microphone
                     ?? throw new InvalidOperationException("Choisissez un microphone.")),
                 directory)), ct, plannedId);
 
