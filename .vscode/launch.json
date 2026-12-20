@@ -14,32 +14,22 @@
       ]
     }
   ],
-  "inputs": [
-    {
-      "id": "DotnetSdkVersion",
-      "type": "pickString",
-      "description": "Select the .NET SDK version to use",
-      "options": [
-        "net11.0"
-      ]
-    }
-  ],
   "configurations": [
+    {
+      "name": "PostIt Desktop",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/src/PostIt/PostIt.Desktop/PostIt.Desktop.csproj"
+    },
     {
       "name": "PostIt Desktop local",
       "type": "coreclr",
       "request": "launch",
-      "program": "${workspaceFolder}/src/PostIt/PostIt.Desktop/bin/Debug/${input:DotnetSdkVersion}/PostIt.Desktop.dll",
+      "program": "${workspaceFolder}/src/PostIt/PostIt.Desktop/bin/Debug/net11.0/PostIt.Desktop.dll",
       "env": {
-        "POSTIT_SETTINGS_JSON": "/home/paul/Workspace/yavsc/src/PostIt/PostIt/postit-settings.json"
-      }
-    },
-    {
-      "name": "PostIt Desktop ",
-      "type": "coreclr",
-      "request": "launch",
-      "program": "${workspaceFolder}/src/PostIt/PostIt.Desktop/bin/Debug/${input:DotnetSdkVersion}/PostIt.Desktop.dll",
-   
+        "POSTIT_SETTINGS_JSON": "/home/paul/Workspace/yavsc/src/PostIt/PostIt/postit-settings.Development.json"
+      },
+      "preLaunchTask": "build-postit-desktop"
     },
     {
       "name": "Android Debug",
@@ -58,7 +48,7 @@
       "name": "Yavsc API",
       "type": "coreclr",
       "request": "launch",
-      "program": "${workspaceFolder}/src/Yavsc.Api/bin/Debug/${input:DotnetSdkVersion}/Yavsc.Api.dll",
+      "program": "${workspaceFolder}/src/Yavsc.Api/bin/Debug/net11.0/Yavsc.Api.dll",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
@@ -68,18 +58,18 @@
       "name": "Yavsc Org",
       "type": "coreclr",
       "request": "launch",
-      "program": "${workspaceFolder}/src/Yavsc.Org/bin/Debug/${input:DotnetSdkVersion}/Yavsc.Org.dll",
+      "program": "${workspaceFolder}/src/Yavsc.Org/bin/Debug/net11.0/Yavsc.Org.dll",
       "preLaunchTask": "build-web-yavsc-org",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
-      "cwd": "${workspaceFolder}/src/Yavsc.Org",
+      "cwd": "${workspaceFolder}/src/Yavsc.Org"
     },
     {
       "name": "Yavsc Blogs",
       "type": "coreclr",
       "request": "launch",
-      "program": "${workspaceFolder}/src/Yavsc.Blogs/bin/Debug/${input:DotnetSdkVersion}/Yavsc.Blogs.dll",
+      "program": "${workspaceFolder}/src/Yavsc.Blogs/bin/Debug/net11.0/Yavsc.Blogs.dll",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
