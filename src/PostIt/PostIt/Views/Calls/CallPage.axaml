@@ -4,6 +4,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:vm="using:PostIt.ViewModels.Chat"
   xmlns:services="using:PostIt.Services"
+  xmlns:calls="using:Yavsc.Abstract.Chat.Calls"
   x:DataType="vm:CallPageViewModel"
   Header="{Binding Header}">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
@@ -48,6 +49,17 @@
             <Button Content="Refuser / Raccrocher" Command="{Binding HangupCommand}" IsEnabled="{Binding Busy}" Margin="0,0,8,4" />
           </WrapPanel>
           <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding Participants}" IsVisible="{Binding IsGroupCall}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="calls:CallParticipant">
+                <TextBlock>
+                  <Run Text="{Binding UserName}" />
+                  <Run Text=" : " />
+                  <Run Text="{Binding State}" />
+                </TextBlock>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <StackPanel IsVisible="{Binding IsAudioCall}" HorizontalAlignment="Center" Spacing="8">
             <Grid Width="160" Height="160">
               <Image x:Name="AudioFallbackImage" Source="avares://PostIt/Assets/Icon.png" Stretch="Uniform" />

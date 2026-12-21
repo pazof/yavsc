@@ -14,13 +14,15 @@ clients sans annonce restent autorises pour la video et les messages. Les
 invitations audio seules exigent en outre une annonce explicite de compatibilite
 audio seul sur chaque appareil, pour ne pas solliciter les anciens clients.
 La signalisation est intégrée au chat, désactivée par défaut. Une page d'appel
-separee propose **WebRTC natif** et le transport direct VLC/SRTP sur Android et
-Desktop Linux. WebRTC utilise ICE/STUN/TURN et le masquage IP impose par la
+separee propose **WebRTC** et le transport direct VLC/SRTP. Android, Desktop
+Linux et Browser disposent d'un moteur WebRTC. WebRTC utilise ICE/STUN/TURN et le masquage IP impose par la
 politique serveur. Le mode SRTP direct ne masque pas les adresses IP et exige
-que cette preference soit desactivee pour les deux participants. Les groupes
-et les clients navigateur ne sont pas implementes.
-Depuis le chat textuel, selectionner un membre present puis « Ouvrir l'appel »
-ou « Ouvrir l'appel audio » prepare le pair sans demarrer les medias. La page
+que cette preference soit desactivee pour les deux participants. Le serveur et
+PostIt representent les participants et l'etat des invitations de groupe ;
+les medias multi-pistes SFU ne sont pas encore actives.
+Depuis le chat textuel, selectionner un ou plusieurs membres presents puis
+« Ouvrir l'appel » ou « Ouvrir l'appel audio » prepare les destinataires sans
+demarrer les medias. La page
 WebRTC et le panneau SRTP proposent les deux modes : un utilisateur autorisant l'audio et la video
 peut appeler en audio seul. Les invitations entrantes disposent
 d'un bouton pour ouvrir cette meme page sans selection de membre. Passer du

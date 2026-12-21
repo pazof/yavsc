@@ -43,7 +43,7 @@ src/PostIt/PostIt.Browser/PostIt.Browser.csproj`. The OIDC popup returns to
 `/callback.html`; the `postit` client must allow that redirect URI and the app
 origin for CORS.
 
-## PostIt native WebRTC calls (Android and Linux)
+## PostIt WebRTC calls (Android, Linux and Browser)
 
 Calls are opt-in on the HTTPS chat host. Configure `AudioVideoCalls` there:
 
@@ -52,6 +52,9 @@ Calls are opt-in on the HTTPS chat host. Configure `AudioVideoCalls` there:
   "AudioVideoCalls": {
     "Enabled": true,
     "EnableLanCalls": false,
+    "EnableGroupCalls": false,
+    "MaxGroupParticipants": 8,
+    "SfuServiceUrl": "https://sfu.example.org",
     "StunUrls": ["stun:turn.example.org:3478"],
     "TurnUrls": [
       "turn:turn.example.org:3478?transport=udp",
@@ -69,6 +72,16 @@ adapt [coturn.conf.example](contrib/coturn.conf.example) outside the repository.
 Set its `static-auth-secret` to the same value. The server issues separate,
 short-lived REST/HMAC credentials only after invitation acceptance; clients
 never receive the shared secret. Keep clocks synchronized.
+
+Group invitations require `EnableGroupCalls` and an HTTPS-accessible
+`SfuServiceUrl`. The SFU is intentionally deployed as a separate service beside
+the API; Yavsc remains responsible for authentication, room membership,
+participant consent, privacy policy and call lifetime. The current client
+foundation supports group invitations and participant state. It does not yet
+publish or subscribe multiple SFU media tracks, so keep `EnableGroupCalls`
+disabled until the SFU selected for the deployment has completed its
+capacity/privacy compatibility test. `MaxGroupParticipants` must be set from
+that test rather than assumed to be safe for the host.
 
 Expose TURN on UDP/TCP 3478, TLS/TCP 5349, and the configured **UDP relay range**
 (49160–49200 in the example). Use a publicly trusted certificate matching the

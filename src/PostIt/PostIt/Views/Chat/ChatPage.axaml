@@ -67,10 +67,12 @@
             FontWeight="Bold"
             Text="Membres Présents" />
           <ListBox
+            x:Name="PresentMembers"
             Grid.Row="1"
             BorderThickness="0"
             ItemsSource="{Binding FocusedUsers}"
-            SelectedItem="{Binding SelectedUser}" />
+            SelectionMode="Multiple"
+            SelectionChanged="PresentMembersSelectionChanged" />
           <Button Grid.Row="2" Margin="5" Content="Ouvrir l'appel"
                   Command="{Binding OpenCallCommand}" />
           <Button Grid.Row="3" Margin="5" Content="Ouvrir l'appel audio"

@@ -40,6 +40,7 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial CaptureDevice? Microphone { get; set; }
     [ObservableProperty] public partial bool AllowAddressDisclosure { get; set; }
     [ObservableProperty] public partial string Target { get; set; } = "";
+    [ObservableProperty] public partial string[] Targets { get; set; } = [];
     [ObservableProperty] public partial string Room { get; set; } = "";
     [ObservableProperty] public partial string Status { get; set; } = "Appel WebRTC : aucun appel.";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanConfigure)), NotifyPropertyChangedFor(nameof(IsAudioCall))]
@@ -55,6 +56,8 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial string AvatarStatus { get; set; } = "";
     public bool IsAudioCall => Busy && AudioOnly;
     public bool CanConfigure => !Busy || Incoming;
+    public bool IsGroupCall => _call?.IsGroup == true;
+    public ObservableCollection<CallParticipant> Participants { get; } = [];
 
     public WebRtcCallViewModel(IWebRtcCallSignaling signaling, Func<IWebRtcMedia>? createMedia = null,
         Settings? settings = null, Func<string, Task<Bitmap?>>? loadAvatar = null)
@@ -65,6 +68,7 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
         _createMedia = createMedia ?? Platform.CreateWebRtcMedia ?? (() => new LinuxWebRtcMedia());
         signaling.Invitation += OnInvitation;
         signaling.Accepted += OnAccepted;
+        signaling.ParticipantChanged += OnParticipantChanged;
         signaling.Signal += OnSignal;
         signaling.Ended += OnEnded;
         signaling.Interrupted += OnInterrupted;
@@ -124,7 +128,7 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
 
     private void CheckPolicy(CallSession session)
     {
-        if (session.Transport != CallTransports.WebRtc)
+        if (session.Transport is not (CallTransports.WebRtc or CallTransports.Sfu))
             throw new InvalidOperationException("Le transport demande n'est pas WebRTC.");
         if (!session.RelayOnly && !AllowAddressDisclosure)
             throw new InvalidOperationException(
@@ -141,19 +145,29 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
     {
         if (Busy) throw new InvalidOperationException("Un appel est deja en cours.");
         SelectDevices(audioOnly);
-        if (string.IsNullOrWhiteSpace(Target) || string.IsNullOrWhiteSpace(Room))
+        var targets = Targets.Length > 0 ? Targets : [Target];
+        targets = targets.Where(target => !string.IsNullOrWhiteSpace(target))
+            .Select(target => target.Trim()).Distinct(StringComparer.Ordinal).ToArray();
+        if (targets.Length == 0 || string.IsNullOrWhiteSpace(Room))
             throw new InvalidOperationException("Selectionnez une salle jointe et un autre utilisateur.");
         _callLifetime = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _caller = true;
         AudioOnly = audioOnly;
         Busy = true;
-        _call = audioOnly
-            ? await _signaling.InviteAudioAsync(Room, Target.Trim(), _callLifetime.Token)
-            : await _signaling.InviteAsync(Room, Target.Trim(), _callLifetime.Token);
+        _call = targets.Length >= 2
+            ? await (audioOnly
+                ? _signaling.InviteGroupAudioAsync(Room, targets, _callLifetime.Token)
+                : _signaling.InviteGroupAsync(Room, targets, _callLifetime.Token))
+            : await (audioOnly
+                ? _signaling.InviteAudioAsync(Room, targets[0], _callLifetime.Token)
+                : _signaling.InviteAsync(Room, targets[0], _callLifetime.Token));
         if (_call.DisplayMode != (audioOnly ? CallDisplayMode.AudioOnly : CallDisplayMode.AudioVideo))
             throw new InvalidOperationException("Mode d'appel inattendu.");
         CheckPolicy(_call);
-        Status = $"Invitation envoyee a {_call.Callee} ; attente du consentement.";
+        UpdateParticipants(_call);
+        Status = _call.IsGroup
+            ? $"Invitation envoyee a {targets.Length} participants ; attente de leur consentement."
+            : $"Invitation envoyee a {_call.Callee} ; attente du consentement.";
     });
 
     [RelayCommand]
@@ -180,7 +194,7 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
         if (call.Transport == CallTransports.LanSrtp) return;
         Queue(async () =>
         {
-            if (call.Transport != CallTransports.WebRtc || _call is not null ||
+            if (call.Transport is not (CallTransports.WebRtc or CallTransports.Sfu) || _call is not null ||
                 call.DisplayMode is not (CallDisplayMode.AudioOnly or CallDisplayMode.AudioVideo))
             {
                 await _signaling.EndAsync(call.Id, _lifetime.Token);
@@ -188,13 +202,15 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
                 return;
             }
             _call = call;
+            UpdateParticipants(call);
             AudioOnly = call.DisplayMode == CallDisplayMode.AudioOnly;
             Room = call.RoomName;
             Target = call.Caller;
             _caller = false;
             _callLifetime = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
             Busy = Incoming = true;
-            Status = $"{call.Caller} propose un appel {(AudioOnly ? "audio" : "audio-video")} dans {call.RoomName}. "
+            Status = $"{call.Caller} propose un appel {(AudioOnly ? "audio" : "audio-video")} "
+                + (call.IsGroup ? "de groupe " : "") + $"dans {call.RoomName}. "
                 + (call.RelayOnly ? "Masquage IP : relais TURN obligatoire. " : "Mode direct : consentement au partage IP requis. ")
                 + "Acceptez ou refusez.";
         });
@@ -209,7 +225,15 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
             throw new InvalidOperationException("Acceptation ou politique WebRTC inattendue.");
         CheckPolicy(accepted.Session);
         _call = accepted.Session;
+        UpdateParticipants(_call);
         Incoming = false;
+        if (_call.Transport == CallTransports.Sfu)
+        {
+            Status = _call.RelayOnly
+                ? "Session de groupe acceptee ; attente du service SFU en mode relais."
+                : "Session de groupe acceptee ; attente du service SFU.";
+            return;
+        }
         var configuration = new WebRtcMediaConfiguration(accepted.IceServers, _call.RelayOnly,
             _caller, _camera!, _microphone!, AudioOnly);
         WebRtcPrivacy.ValidateConfiguration(configuration);
@@ -272,6 +296,32 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
         WebRtcPrivacy.ValidateSignal(signal, false);
         await _media.HandleSignalAsync(signal, _callLifetime!.Token);
     });
+
+    private void OnParticipantChanged(CallParticipantChanged changed) => Queue(() =>
+    {
+        if (_call?.Id != changed.CallId) return Task.CompletedTask;
+        _call = changed.Session;
+        UpdateParticipants(_call);
+        Status = $"{changed.Participant.UserName} : {ParticipantStateLabel(changed.Participant.State)}.";
+        return Task.CompletedTask;
+    });
+
+    private void UpdateParticipants(CallSession session)
+    {
+        Participants.Clear();
+        foreach (var participant in session.Participants)
+            Participants.Add(participant);
+        OnPropertyChanged(nameof(IsGroupCall));
+    }
+
+    private static string ParticipantStateLabel(CallParticipantState state) => state switch
+    {
+        CallParticipantState.Invited => "invite en attente",
+        CallParticipantState.Accepted => "present",
+        CallParticipantState.Declined => "refuse",
+        CallParticipantState.Left => "parti",
+        _ => state.ToString()
+    };
 
     private void OnEnded(CallEnded ended) => QueueStop(ended.CallId,
         () => StopAsync("Appel termine : " + ended.Reason, false));
@@ -380,6 +430,8 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
         finally
         {
             LocalVideo = RemoteVideo = null;
+            Participants.Clear();
+            OnPropertyChanged(nameof(IsGroupCall));
             RemoteAvatar?.Dispose();
             RemoteAvatar = null;
             AvatarStatus = "";
@@ -409,6 +461,7 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
             _disposed = true;
             _signaling.Invitation -= OnInvitation;
             _signaling.Accepted -= OnAccepted;
+            _signaling.ParticipantChanged -= OnParticipantChanged;
             _signaling.Signal -= OnSignal;
             _signaling.Ended -= OnEnded;
             _signaling.Interrupted -= OnInterrupted;

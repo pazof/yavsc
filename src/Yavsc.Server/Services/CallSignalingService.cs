@@ -32,8 +32,44 @@ public sealed class CallSignalingService(
         public string[] Connections => [CallerConnection, .. CalleeConnections];
     }
 
+    private sealed class GroupParticipant
+    {
+        public GroupParticipant(string userName, CallParticipantRole role, string[] connections)
+        {
+            UserName = userName;
+            Role = role;
+            Connections = [.. connections];
+            AcceptedConnection = role == CallParticipantRole.Host ? connections.Single() : null;
+            State = role == CallParticipantRole.Host
+                ? CallParticipantState.Accepted
+                : CallParticipantState.Invited;
+        }
+
+        public string UserName { get; }
+        public CallParticipantRole Role { get; }
+        public HashSet<string> Connections { get; }
+        public string? AcceptedConnection { get; set; }
+        public CallParticipantState State { get; set; }
+        public CallParticipant Contract => new(UserName, Role, State);
+    }
+
+    private sealed class PendingGroupCall(CallSession session, GroupParticipant[] participants)
+    {
+        public CallSession Session { get; set; } = session;
+        public Dictionary<string, GroupParticipant> Participants { get; } =
+            participants.ToDictionary(p => p.UserName, StringComparer.Ordinal);
+
+        public string[] Connections => Participants.Values
+            .SelectMany(p => p.AcceptedConnection is { } accepted
+                ? [accepted]
+                : p.Connections.ToArray())
+            .Distinct()
+            .ToArray();
+    }
+
     private readonly SemaphoreSlim _gate = new(1);
     private readonly Dictionary<Guid, PendingCall> _calls = [];
+    private readonly Dictionary<Guid, PendingGroupCall> _groupCalls = [];
     private readonly ConcurrentDictionary<string, ContactPreferences> _contactPreferences = new();
     private readonly AudioVideoCallOptions _options = options.Value;
 
@@ -54,6 +90,25 @@ public sealed class CallSignalingService(
                     if (call.CalleeConnections.Count == 0)
                         await FinishCoreAsync(call, "contact-preference-changed");
                 }
+            }
+            foreach (var call in _groupCalls.Values.ToArray())
+            {
+                var participant = call.Participants.Values.FirstOrDefault(p =>
+                    p.AcceptedConnection == connection || (p.AcceptedConnection == null && p.Connections.Contains(connection)));
+                if (participant is null ||
+                    AllowsCallMode(connection, call.Session.DisplayMode, CallTransports.WebRtc))
+                    continue;
+                if (participant.AcceptedConnection is null &&
+                    participant.State == CallParticipantState.Invited &&
+                    participant.Connections.Remove(connection) && participant.Connections.Count > 0)
+                {
+                    await hub.Clients.Client(connection).SendAsync(
+                        CallHubMethods.Ended,
+                        new CallEnded(call.Session.Id, "contact-preference-changed"));
+                    continue;
+                }
+                await ChangeGroupParticipantAsync(call, participant, CallParticipantState.Left,
+                    participant.Role == CallParticipantRole.Host ? "contact-preference-changed" : "left");
             }
         }
         finally { _gate.Release(); }
@@ -134,6 +189,75 @@ public sealed class CallSignalingService(
         finally { _gate.Release(); }
     }
 
+    public async Task<CallSession> InviteGroupAsync(
+        string room, string caller, string callerConnection,
+        IReadOnlyDictionary<string, string[]> invitees, bool relayOnly,
+        CallDisplayMode displayMode = CallDisplayMode.AudioVideo)
+    {
+        EnsureEnabled();
+        if (!_options.EnableGroupCalls)
+            throw new HubException("Group calls are not enabled on this server.");
+        if (string.IsNullOrWhiteSpace(_options.SfuServiceUrl) ||
+            !Uri.TryCreate(_options.SfuServiceUrl, UriKind.Absolute, out var serviceUri) ||
+            serviceUri.Scheme != Uri.UriSchemeHttps)
+            throw new HubException("The group media service is unavailable.");
+        if (displayMode is not (CallDisplayMode.AudioVideo or CallDisplayMode.AudioOnly) ||
+            invitees.Count < 2 || invitees.ContainsKey(caller) ||
+            invitees.Keys.Any(string.IsNullOrWhiteSpace) ||
+            invitees.Values.Any(connections => connections.Length == 0) ||
+            invitees.Count + 1 > _options.MaxGroupParticipants)
+            throw new HubException("Invalid group call participants.");
+        if (relayOnly)
+            ValidateIceConfiguration(true);
+        await _gate.WaitAsync();
+        try
+        {
+            await ExpireCoreAsync();
+            if (!AllowsCallMode(callerConnection, displayMode, CallTransports.WebRtc))
+                throw new HubException("This call mode is unavailable on the calling connection.");
+            var filtered = invitees
+                .Select(pair => new
+                {
+                    User = pair.Key,
+                    Connections = pair.Value.Where(connection =>
+                        AllowsCallMode(connection, displayMode, CallTransports.WebRtc)).Distinct().ToArray()
+                })
+                .ToArray();
+            if (filtered.Any(item => item.Connections.Length == 0))
+                throw new HubException("A participant has no device accepting this call mode.");
+            var users = new[] { caller }.Concat(filtered.Select(item => item.User));
+            if (_calls.Count + _groupCalls.Count >= 128 ||
+                _calls.Values.Any(call => users.Contains(call.Session.Caller) || users.Contains(call.Session.Callee)) ||
+                _groupCalls.Values.Any(call => call.Participants.Keys.Intersect(users).Any()))
+                throw new HubException("A participant is already in a call.");
+            var expiresAt = clock.GetUtcNow().AddSeconds(45);
+            var participants = new[] { new GroupParticipant(caller, CallParticipantRole.Host, [callerConnection]) }
+                .Concat(filtered.Select(item =>
+                    new GroupParticipant(item.User, CallParticipantRole.Invitee, item.Connections)))
+                .ToArray();
+            var session = new CallSession(Guid.NewGuid(), room, caller, filtered[0].User, relayOnly,
+                expiresAt, CallTransports.Sfu, displayMode)
+            {
+                Participants = participants.Select(p => p.Contract).ToArray()
+            };
+            var call = new PendingGroupCall(session, participants);
+            _groupCalls.Add(session.Id, call);
+            try
+            {
+                await hub.Clients.Clients(filtered.SelectMany(item => item.Connections).Distinct().ToArray())
+                    .SendAsync(CallHubMethods.Invitation, session);
+            }
+            catch
+            {
+                _groupCalls.Remove(session.Id);
+                logger.LogWarning("Could not deliver group call invitation {CallId}", session.Id);
+                throw;
+            }
+            return session;
+        }
+        finally { _gate.Release(); }
+    }
+
     public async Task AcceptAsync(Guid id, string user, string connection, bool relayOnly)
     {
         EnsureEnabled();
@@ -141,6 +265,11 @@ public sealed class CallSignalingService(
         try
         {
             await ExpireCoreAsync();
+            if (_groupCalls.TryGetValue(id, out var groupCall))
+            {
+                await AcceptGroupAsync(groupCall, user, connection, relayOnly);
+                return;
+            }
             var call = Find(id);
             if (call.Session.Callee != user || !call.CalleeConnections.Contains(connection))
                 throw new HubException("Only an invited device can accept this call.");
@@ -152,7 +281,12 @@ public sealed class CallSignalingService(
             call.Session = call.Session with
             {
                 RelayOnly = requireRelay,
-                ExpiresAt = clock.GetUtcNow().AddHours(1)
+                ExpiresAt = clock.GetUtcNow().AddHours(1),
+                Participants =
+                [
+                    new(call.Session.Caller, CallParticipantRole.Host, CallParticipantState.Accepted),
+                    new(call.Session.Callee, CallParticipantRole.Invitee, CallParticipantState.Accepted)
+                ]
             };
             var otherDevices = call.CalleeConnections.Where(c => c != connection).ToArray();
             call.CalleeConnections.IntersectWith([connection]);
@@ -182,6 +316,8 @@ public sealed class CallSignalingService(
         try
         {
             await ExpireCoreAsync();
+            if (_groupCalls.ContainsKey(id))
+                throw new HubException("SFU media signaling is not available in this version.");
             var call = Find(id);
             var caller = call.CallerConnection == connection && call.Session.Caller == user;
             var callee = call.AcceptedConnection == connection && call.Session.Callee == user;
@@ -229,6 +365,16 @@ public sealed class CallSignalingService(
         await _gate.WaitAsync();
         try
         {
+            if (_groupCalls.TryGetValue(id, out var groupCall))
+            {
+                if (!groupCall.Participants.TryGetValue(user, out var participant) ||
+                    (participant.AcceptedConnection != connection &&
+                     (participant.AcceptedConnection != null || !participant.Connections.Contains(connection))))
+                    throw new HubException("This device does not participate in the call.");
+                await ChangeGroupParticipantAsync(groupCall, participant,
+                    CallParticipantState.Declined, participant.Role == CallParticipantRole.Host ? "hangup" : "left");
+                return;
+            }
             var call = Find(id);
             if (!(call.Session.Caller == user && call.CallerConnection == connection) &&
                 !(call.Session.Callee == user && (call.AcceptedConnection == connection ||
@@ -246,6 +392,14 @@ public sealed class CallSignalingService(
         try
         {
             await ExpireCoreAsync();
+            if (_groupCalls.TryGetValue(id, out var groupCall))
+            {
+                if (!groupCall.Participants.TryGetValue(user, out var participant) ||
+                    (participant.AcceptedConnection != connection &&
+                     (participant.AcceptedConnection != null || !participant.Connections.Contains(connection))))
+                    throw new HubException("This device does not participate in the call.");
+                return groupCall.Session;
+            }
             var call = Find(id);
             if (!(call.Session.Caller == user && call.CallerConnection == connection) &&
                 !(call.Session.Callee == user && call.CalleeConnections.Contains(connection)))
@@ -264,6 +418,11 @@ public sealed class CallSignalingService(
                 (c.Session.Caller == user || c.Session.Callee == user) &&
                 (room == null || c.Session.RoomName == room)).ToArray())
                 await FinishCoreAsync(call, reason);
+            foreach (var call in _groupCalls.Values.Where(c =>
+                c.Participants.ContainsKey(user) &&
+                (room == null || c.Session.RoomName == room)).ToArray())
+                if (call.Participants.TryGetValue(user, out var participant))
+                    await ChangeGroupParticipantAsync(call, participant, CallParticipantState.Left, reason);
         }
         finally { _gate.Release(); }
     }
@@ -280,6 +439,17 @@ public sealed class CallSignalingService(
                     await FinishCoreAsync(call, "disconnected");
                 else if (call.CalleeConnections.Remove(connection) && call.CalleeConnections.Count == 0)
                     await FinishCoreAsync(call, "disconnected");
+            }
+            foreach (var call in _groupCalls.Values.ToArray())
+            {
+                var participant = call.Participants.Values.FirstOrDefault(p =>
+                    p.AcceptedConnection == connection || p.Connections.Contains(connection));
+                if (participant is null)
+                    continue;
+                if (participant.AcceptedConnection == connection ||
+                    participant.Role == CallParticipantRole.Host ||
+                    (participant.Connections.Remove(connection) && participant.Connections.Count == 0))
+                    await ChangeGroupParticipantAsync(call, participant, CallParticipantState.Left, "disconnected");
             }
         }
         finally { _gate.Release(); }
@@ -306,6 +476,8 @@ public sealed class CallSignalingService(
     {
         foreach (var call in _calls.Values.Where(c => c.Session.ExpiresAt <= clock.GetUtcNow()).ToArray())
             await FinishCoreAsync(call, "expired");
+        foreach (var call in _groupCalls.Values.Where(c => c.Session.ExpiresAt <= clock.GetUtcNow()).ToArray())
+            await FinishGroupCoreAsync(call, "expired");
     }
 
     private async Task FinishCoreAsync(PendingCall call, string reason)
@@ -313,6 +485,78 @@ public sealed class CallSignalingService(
         _calls.Remove(call.Session.Id);
         await hub.Clients.Clients(call.Connections)
             .SendAsync(CallHubMethods.Ended, new CallEnded(call.Session.Id, reason));
+    }
+
+    private async Task AcceptGroupAsync(PendingGroupCall call, string user, string connection, bool relayOnly)
+    {
+        if (!call.Participants.TryGetValue(user, out var participant) ||
+            participant.Role != CallParticipantRole.Invitee ||
+            participant.State != CallParticipantState.Invited ||
+            !participant.Connections.Contains(connection))
+            throw new HubException("Only an invited device can accept this call.");
+        if (relayOnly || call.Session.RelayOnly)
+            ValidateIceConfiguration(true);
+        var otherDevices = participant.Connections.Where(id => id != connection).ToArray();
+        participant.AcceptedConnection = connection;
+        participant.State = CallParticipantState.Accepted;
+        participant.Connections.IntersectWith([connection]);
+        call.Session = call.Session with
+        {
+            RelayOnly = call.Session.RelayOnly || relayOnly,
+            ExpiresAt = clock.GetUtcNow().AddHours(1),
+            Participants = call.Participants.Values.Select(p => p.Contract).ToArray()
+        };
+        var changed = new CallParticipantChanged(call.Session.Id, participant.Contract, call.Session);
+        var acceptedTargets = call.Participants.Values
+            .Where(p => p.State == CallParticipantState.Accepted)
+            .Select(p => p.AcceptedConnection)
+            .OfType<string>()
+            .ToArray();
+        if (otherDevices.Length > 0)
+            await hub.Clients.Clients(otherDevices)
+                .SendAsync(CallHubMethods.Ended, new CallEnded(call.Session.Id, "answered-elsewhere"));
+        await hub.Clients.Clients(acceptedTargets)
+            .SendAsync(CallHubMethods.ParticipantChanged, changed);
+        await hub.Clients.Client(connection)
+            .SendAsync(CallHubMethods.Accepted, new CallAccepted(call.Session, []));
+    }
+
+    private async Task ChangeGroupParticipantAsync(
+        PendingGroupCall call, GroupParticipant participant, CallParticipantState state, string reason)
+    {
+        participant.State = state;
+        participant.AcceptedConnection = null;
+        call.Session = call.Session with
+        {
+            Participants = call.Participants.Values.Select(p => p.Contract).ToArray()
+        };
+        var active = call.Participants.Values.Where(p =>
+            p.State == CallParticipantState.Accepted && p.AcceptedConnection is not null).ToArray();
+        var pendingOrActiveInvitees = call.Participants.Values.Any(p =>
+            p.Role == CallParticipantRole.Invitee &&
+            (p.State == CallParticipantState.Invited ||
+             (p.State == CallParticipantState.Accepted && p.AcceptedConnection is not null)));
+        var ended = participant.Role == CallParticipantRole.Host ||
+                    active.Length < 2 && !pendingOrActiveInvitees;
+        if (ended)
+        {
+            await FinishGroupCoreAsync(call, reason);
+            return;
+        }
+        var changed = new CallParticipantChanged(call.Session.Id, participant.Contract, call.Session);
+        await hub.Clients.Clients(active.Select(p => p.AcceptedConnection!).ToArray())
+            .SendAsync(CallHubMethods.ParticipantChanged, changed);
+        await hub.Clients.Clients(participant.Connections.ToArray())
+            .SendAsync(CallHubMethods.Ended, new CallEnded(call.Session.Id, reason));
+    }
+
+    private async Task FinishGroupCoreAsync(PendingGroupCall call, string reason)
+    {
+        _groupCalls.Remove(call.Session.Id);
+        var connections = call.Connections;
+        if (connections.Length > 0)
+            await hub.Clients.Clients(connections)
+                .SendAsync(CallHubMethods.Ended, new CallEnded(call.Session.Id, reason));
     }
 
     private void EnsureEnabled()

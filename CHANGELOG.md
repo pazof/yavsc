@@ -1,6 +1,12 @@
 
 # Changelog
 
+## [1.0.8-rc41] - unstable
+
+### Added
+
+* [PostIt/Calls] Add group call invitations and participant state across SignalR, PostIt room multi-selection, Desktop, Android, and a Browser WebRTC adapter. Group sessions keep one accepted device per account, enforce relay-only policy per participant, and leave SFU media publishing behind an explicit configuration gate.
+
 ## [1.0.8-rc40] - unstable
 
 ### Added

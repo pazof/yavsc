@@ -31,6 +31,8 @@ public sealed class CallSignalingTests
         public AudioVideoCallOptions Options { get; } = new()
         {
             Enabled = true,
+            EnableGroupCalls = true,
+            SfuServiceUrl = "https://sfu.example.test",
             StunUrls = ["stun:stun.example.test:3478"],
             TurnUrls = ["turn:turn.example.test:3478?transport=udp", "turns:turn.example.test:5349?transport=tcp"],
             TurnSharedSecret = "test-only-secret"
@@ -124,6 +126,103 @@ public sealed class CallSignalingTests
         Assert.Equal("answered-elsewhere", Assert.IsType<CallEnded>(dismissed.Arguments[0]).Reason);
         var ready = Assert.Single(f.Hub.Messages, m => m.Method == CallHubMethods.Accepted);
         Assert.Equal(["alice-device", "bob-1"], ready.Targets);
+    }
+
+    [Fact]
+    public async Task Group_invitation_represents_host_and_all_invitees_without_granting_media_signaling()
+    {
+        using var f = new Fixture();
+        var call = await f.Service.InviteGroupAsync("General", "alice", "alice-device",
+            new Dictionary<string, string[]>
+            {
+                ["bob"] = ["bob-1", "bob-2"],
+                ["carol"] = ["carol-1"]
+            }, relayOnly: false);
+
+        Assert.True(call.IsGroup);
+        Assert.Equal(CallTransports.Sfu, call.Transport);
+        Assert.Collection(call.Participants,
+            host =>
+            {
+                Assert.Equal("alice", host.UserName);
+                Assert.Equal(CallParticipantRole.Host, host.Role);
+                Assert.Equal(CallParticipantState.Accepted, host.State);
+            },
+            bob => Assert.Equal("bob", bob.UserName),
+            carol => Assert.Equal("carol", carol.UserName));
+        var invitation = Assert.Single(f.Hub.Messages);
+        Assert.Equal(CallHubMethods.Invitation, invitation.Method);
+        Assert.Equal(["bob-1", "bob-2", "carol-1"], invitation.Targets);
+        await Assert.ThrowsAsync<HubException>(() => f.Service.SignalAsync(
+            call.Id, "alice", "alice-device", new("offer", Sdp)));
+    }
+
+    [Fact]
+    public async Task Group_invitations_require_opt_in_valid_sfu_url_and_configured_capacity()
+    {
+        using var f = new Fixture();
+        var invitees = new Dictionary<string, string[]>
+        {
+            ["bob"] = ["bob-1"],
+            ["carol"] = ["carol-1"]
+        };
+        f.Options.EnableGroupCalls = false;
+        await Assert.ThrowsAsync<HubException>(() =>
+            f.Service.InviteGroupAsync("General", "alice", "alice-device", invitees, false));
+        f.Options.EnableGroupCalls = true;
+        f.Options.SfuServiceUrl = "http://sfu.example.test";
+        await Assert.ThrowsAsync<HubException>(() =>
+            f.Service.InviteGroupAsync("General", "alice", "alice-device", invitees, false));
+        f.Options.SfuServiceUrl = "https://sfu.example.test";
+        f.Options.MaxGroupParticipants = 2;
+        await Assert.ThrowsAsync<HubException>(() =>
+            f.Service.InviteGroupAsync("General", "alice", "alice-device", invitees, false));
+        Assert.Empty(f.Hub.Messages);
+    }
+
+    [Fact]
+    public async Task Group_acceptance_is_per_account_and_all_other_devices_are_dismissed()
+    {
+        using var f = new Fixture();
+        var call = await f.Service.InviteGroupAsync("General", "alice", "alice-device",
+            new Dictionary<string, string[]>
+            {
+                ["bob"] = ["bob-1", "bob-2"],
+                ["carol"] = ["carol-1"]
+            }, relayOnly: true);
+
+        await f.Service.AcceptAsync(call.Id, "bob", "bob-1", relayOnly: true);
+        await Assert.ThrowsAsync<HubException>(() =>
+            f.Service.AcceptAsync(call.Id, "bob", "bob-2", relayOnly: true));
+        var accepted = Assert.IsType<CallAccepted>(
+            f.Hub.Messages.Last(message => message.Method == CallHubMethods.Accepted).Arguments[0]);
+        Assert.Contains(accepted.Session.Participants,
+            participant => participant.UserName == "bob" &&
+                           participant.State == CallParticipantState.Accepted);
+        Assert.True(accepted.Session.RelayOnly);
+        var dismissed = Assert.Single(f.Hub.Messages, message =>
+            message.Method == CallHubMethods.Ended && message.Targets.Contains("bob-2"));
+        Assert.Equal("answered-elsewhere", Assert.IsType<CallEnded>(dismissed.Arguments[0]).Reason);
+    }
+
+    [Fact]
+    public async Task Group_decline_does_not_end_while_another_invitation_is_pending()
+    {
+        using var f = new Fixture();
+        var call = await f.Service.InviteGroupAsync("General", "alice", "alice-device",
+            new Dictionary<string, string[]>
+            {
+                ["bob"] = ["bob-1"],
+                ["carol"] = ["carol-1"]
+            }, relayOnly: false);
+
+        await f.Service.EndAsync(call.Id, "bob", "bob-1");
+        var session = await f.Service.GetSessionAsync(call.Id, "carol", "carol-1");
+        Assert.Equal(CallParticipantState.Declined,
+            session.Participants.Single(participant => participant.UserName == "bob").State);
+        await f.Service.EndAsync(call.Id, "carol", "carol-1");
+        await Assert.ThrowsAsync<HubException>(() =>
+            f.Service.GetSessionAsync(call.Id, "alice", "alice-device"));
     }
 
     [Fact]

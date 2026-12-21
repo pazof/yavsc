@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -77,6 +78,8 @@ namespace PostIt.ViewModels.Chat
         [NotifyCanExecuteChangedFor(nameof(OpenCallCommand), nameof(OpenAudioCallCommand))]
         public partial string? SelectedUser { get; set; }
 
+        public ObservableCollection<string> SelectedUsers { get; } = new();
+
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsConnectedAndInARoom))]
         public partial string CurrentRoom { get; set; } = "General";
@@ -138,6 +141,9 @@ namespace PostIt.ViewModels.Chat
         private void OnFocusedUsersCollectionChanged(object? sender, NotifyCollectionChangedEventArgs args)
         {
             if (SelectedUser != null && !FocusedUsers.Contains(SelectedUser)) SelectedUser = null;
+            for (var index = SelectedUsers.Count - 1; index >= 0; index--)
+                if (!FocusedUsers.Contains(SelectedUsers[index]))
+                    SelectedUsers.RemoveAt(index);
             OpenCallCommand.NotifyCanExecuteChanged();
             OpenAudioCallCommand.NotifyCanExecuteChanged();
         }
@@ -160,7 +166,12 @@ namespace PostIt.ViewModels.Chat
         partial void OnSelectedRoomChanged(string? value)
         {
             SelectedUser = null;
-            if (VideoCall != null) VideoCall.Room = value ?? "";
+            SelectedUsers.Clear();
+            if (VideoCall != null)
+            {
+                VideoCall.Room = value ?? "";
+                if (VideoCall.Busy != true) VideoCall.Targets = [];
+            }
             if (LanCall != null) LanCall.Room = value ?? "";
             FocusedMessages = value != null && _messagesByRoom.TryGetValue(value, out var msgs)
                 ? msgs : _systemMessages;
@@ -170,8 +181,28 @@ namespace PostIt.ViewModels.Chat
 
         private bool CanShowCall() => IsConnected && (VideoCall != null || LanCall != null);
 
-        private bool CanOpenCall() => CanShowCall() && SelectedRoom != null &&
-            !string.IsNullOrWhiteSpace(SelectedUser) && FocusedUsers.Contains(SelectedUser);
+        private string[] CallTargets() => SelectedUsers.Count > 0
+            ? SelectedUsers.Where(user => !string.Equals(user, NickName, StringComparison.Ordinal)).ToArray()
+            : string.IsNullOrWhiteSpace(SelectedUser) ? [] : [SelectedUser!];
+
+        private bool CanOpenCall()
+        {
+            var targets = CallTargets();
+            return CanShowCall() && SelectedRoom != null && targets.Length > 0 &&
+                targets.All(target => FocusedUsers.Contains(target));
+        }
+
+        public void SetSelectedUsers(IEnumerable<string> users)
+        {
+            SelectedUsers.Clear();
+            foreach (var user in users
+                .Where(user => !string.Equals(user, NickName, StringComparison.Ordinal))
+                .Distinct(StringComparer.Ordinal))
+                SelectedUsers.Add(user);
+            SelectedUser = SelectedUsers.LastOrDefault();
+            OpenCallCommand.NotifyCanExecuteChanged();
+            OpenAudioCallCommand.NotifyCanExecuteChanged();
+        }
 
         internal CallPageViewModel PrepareCallPage()
         {
@@ -179,8 +210,14 @@ namespace PostIt.ViewModels.Chat
                 throw new InvalidOperationException("Selectionnez un utilisateur present dans le salon et connectez le chat.");
             if (VideoCall?.Busy != true && LanCall?.Busy != true)
             {
-                if (VideoCall != null) VideoCall.Target = SelectedUser!;
-                if (LanCall != null) LanCall.Target = SelectedUser!;
+                var targets = CallTargets();
+                var target = targets[0];
+                if (VideoCall != null)
+                {
+                    VideoCall.Target = target;
+                    VideoCall.Targets = targets;
+                }
+                if (LanCall != null) LanCall.Target = target;
             }
             return new CallPageViewModel(this);
         }

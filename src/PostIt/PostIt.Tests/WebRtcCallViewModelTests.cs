@@ -46,6 +46,25 @@ public sealed class WebRtcCallViewModelTests(AvaloniaUiFixture ui)
         Assert.Contains(signaling.Call.Id, signaling.EndedCalls);
     }, TestContext.Current.CancellationToken);
 
+    [Fact]
+    public Task Group_invitation_prepares_participants_without_opening_a_one_to_one_media_engine()
+        => ui.RunAsync(async () =>
+    {
+        var signaling = new Signaling(true);
+        var media = new Media();
+        await using var vm = Configure(signaling, media);
+        vm.Targets = ["bob", "carol"];
+        await vm.InviteCommand.ExecuteAsync(null);
+        Assert.True(vm.Busy);
+        Assert.True(vm.IsGroupCall);
+        Assert.Equal(["bob", "carol"], signaling.GroupUsers);
+        Assert.Equal(["alice", "bob", "carol"], vm.Participants.Select(participant => participant.UserName));
+        Assert.Null(media.Configuration);
+        signaling.Ready();
+        await WaitAsync(() => vm.Status.Contains("Session de groupe acceptee"));
+        Assert.Null(media.Configuration);
+    }, TestContext.Current.CancellationToken);
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -358,10 +377,25 @@ public sealed class WebRtcCallViewModelTests(AvaloniaUiFixture ui)
             DateTimeOffset.UtcNow.AddMinutes(1));
         public List<CallSignal> Sent { get; } = [];
         public List<Guid> EndedCalls { get; } = [];
+        public string[] GroupUsers { get; private set; } = [];
         public Task<CallSession> InviteAsync(string room, string user, CancellationToken ct = default) => Task.FromResult(Call);
         public Task<CallSession> InviteAudioAsync(string room, string user, CancellationToken ct = default)
         {
             Call = Call with { DisplayMode = CallDisplayMode.AudioOnly };
+            return Task.FromResult(Call);
+        }
+        public Task<CallSession> InviteGroupAsync(
+            string room, IReadOnlyList<string> users, CancellationToken ct = default)
+        {
+            GroupUsers = users.ToArray();
+            Call = GroupCall(room, GroupUsers, relay);
+            return Task.FromResult(Call);
+        }
+        public Task<CallSession> InviteGroupAudioAsync(
+            string room, IReadOnlyList<string> users, CancellationToken ct = default)
+        {
+            GroupUsers = users.ToArray();
+            Call = GroupCall(room, GroupUsers, relay) with { DisplayMode = CallDisplayMode.AudioOnly };
             return Task.FromResult(Call);
         }
         public Task<CallSession> InviteLanAsync(string room, string user, CancellationToken ct = default) =>
@@ -384,5 +418,17 @@ public sealed class WebRtcCallViewModelTests(AvaloniaUiFixture ui)
         public void Receive(CallSignal signal) => Signal?.Invoke(Call.Id, signal);
         public void End() => Ended?.Invoke(new(Call.Id, "ended"));
         public void Disconnect() => Interrupted?.Invoke();
+
+        private static CallSession GroupCall(string room, string[] users, bool relay) =>
+            new(Guid.NewGuid(), room, "alice", users[0], relay,
+                DateTimeOffset.UtcNow.AddMinutes(1), CallTransports.Sfu)
+            {
+                Participants =
+                [
+                    new("alice", CallParticipantRole.Host, CallParticipantState.Accepted),
+                    .. users.Select(user =>
+                        new CallParticipant(user, CallParticipantRole.Invitee, CallParticipantState.Invited))
+                ]
+            };
     }
 }

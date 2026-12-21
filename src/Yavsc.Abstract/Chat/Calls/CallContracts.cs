@@ -9,11 +9,15 @@ public static class CallHubMethods
     public const string InviteAudio = "InviteAudioCall";
     public const string InviteLan = "InviteLanCall";
     public const string InviteLanAudio = "InviteLanAudioCall";
+    public const string InviteGroup = "InviteGroupCall";
+    public const string InviteGroupAudio = "InviteGroupAudioCall";
     public const string Accept = "AcceptCall";
+    public const string Decline = "DeclineCall";
     public const string End = "EndCall";
     public const string Signal = "SendCallSignal";
     public const string Invitation = "CallInvitation";
     public const string Accepted = "CallAccepted";
+    public const string ParticipantChanged = "CallParticipantChanged";
     public const string Ended = "CallEnded";
     public const string SignalReceived = "CallSignal";
 }
@@ -27,22 +31,89 @@ public enum CallDisplayMode
     AudioOnly
 }
 
+public enum CallParticipantRole
+{
+    Host,
+    Invitee
+}
+
+public enum CallParticipantState
+{
+    Invited,
+    Accepted,
+    Declined,
+    Left
+}
+
+public sealed record CallParticipant(
+    string UserName,
+    CallParticipantRole Role,
+    CallParticipantState State);
+
 public sealed record CallSession(
     Guid Id, string RoomName, string Caller, string Callee, bool RelayOnly,
     DateTimeOffset ExpiresAt, string Transport = CallTransports.WebRtc,
-    CallDisplayMode DisplayMode = CallDisplayMode.AudioVideo);
+    CallDisplayMode DisplayMode = CallDisplayMode.AudioVideo)
+{
+    public CallParticipant[] Participants { get; init; } =
+    [
+        new(Caller, CallParticipantRole.Host, CallParticipantState.Accepted),
+        new(Callee, CallParticipantRole.Invitee, CallParticipantState.Invited)
+    ];
+
+    public bool IsGroup => Participants.Length > 2 || Transport == CallTransports.Sfu;
+
+    public bool Equals(CallSession? other) =>
+        other is not null &&
+        Id == other.Id &&
+        RoomName == other.RoomName &&
+        Caller == other.Caller &&
+        Callee == other.Callee &&
+        RelayOnly == other.RelayOnly &&
+        ExpiresAt == other.ExpiresAt &&
+        Transport == other.Transport &&
+        DisplayMode == other.DisplayMode &&
+        Participants.SequenceEqual(other.Participants);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Id);
+        hash.Add(RoomName);
+        hash.Add(Caller);
+        hash.Add(Callee);
+        hash.Add(RelayOnly);
+        hash.Add(ExpiresAt);
+        hash.Add(Transport);
+        hash.Add(DisplayMode);
+        foreach (var participant in Participants)
+            hash.Add(participant);
+        return hash.ToHashCode();
+    }
+}
 
 public static class CallTransports
 {
     public const string WebRtc = "webrtc";
     public const string LanSrtp = "lan-srtp";
+    public const string Sfu = "sfu";
 }
 
 public sealed record CallIceServer(string[] Urls, string? Username = null, string? Credential = null);
 
-public sealed record CallAccepted(CallSession Session, CallIceServer[] IceServers);
+public sealed record CallAccepted(
+    CallSession Session,
+    CallIceServer[] IceServers,
+    CallMediaAccess? MediaAccess = null);
+
+public sealed record CallParticipantChanged(Guid CallId, CallParticipant Participant, CallSession Session);
 
 public sealed record CallEnded(Guid CallId, string Reason);
+
+public sealed record CallMediaAccess(
+    string ServiceUrl,
+    string Token,
+    DateTimeOffset ExpiresAt);
 
 public sealed record CallSignal(
     string Kind, string? Sdp = null, string? Candidate = null,

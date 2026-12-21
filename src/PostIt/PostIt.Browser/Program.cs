@@ -10,6 +10,7 @@ internal sealed partial class Program
     private static async Task Main(string[] args)
     {
         await JSHost.ImportAsync("PostIt.Browser.Auth", "../auth.js");
+        await JSHost.ImportAsync("PostIt.Browser.WebRtc", "../webrtc.js");
 
         Platform.IsPodcastSupported = false;
         Platform.CreateBrowser = () => new BrowserOidcBrowser();
@@ -18,6 +19,10 @@ internal sealed partial class Program
         Platform.CloseBrowser = BrowserAuthenticationInterop.CloseLoginPopup;
         Platform.AuthenticationRedirectUri = BrowserAuthenticationInterop.GetCallbackUri();
         Platform.LoginRequiresUserGesture = true;
+        Platform.CreateWebRtcMedia = () => new BrowserWebRtcMedia();
+        Platform.GetWebRtcDevices = () => new(
+            [new CaptureDevice("Caméra par défaut", "default")],
+            [new CaptureDevice("Microphone par défaut", "default")]);
 
         await BuildAvaloniaApp()
             .WithInterFont()

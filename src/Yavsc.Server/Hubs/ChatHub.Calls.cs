@@ -29,6 +29,12 @@ public partial class ChatHub
     public Task<CallSession> InviteLanAudioCall(string roomName, string callee) =>
         InviteCoreAsync(roomName, callee, CallTransports.LanSrtp, CallDisplayMode.AudioOnly);
 
+    public Task<CallSession> InviteGroupCall(string roomName, string[] invitees) =>
+        InviteGroupCoreAsync(roomName, invitees, CallDisplayMode.AudioVideo);
+
+    public Task<CallSession> InviteGroupAudioCall(string roomName, string[] invitees) =>
+        InviteGroupCoreAsync(roomName, invitees, CallDisplayMode.AudioOnly);
+
     private async Task<CallSession> InviteCoreAsync(string roomName, string callee, string transport,
         CallDisplayMode mode = CallDisplayMode.AudioVideo)
     {
@@ -43,15 +49,45 @@ public partial class ChatHub
             _cxManager.GetConnexionIds(callee)?.Distinct().ToArray() ?? [], relayOnly, transport, mode);
     }
 
+    private async Task<CallSession> InviteGroupCoreAsync(
+        string roomName, string[] invitees, CallDisplayMode mode)
+    {
+        var caller = CallUser();
+        if (string.IsNullOrWhiteSpace(roomName) || !InputValidator.ValidateRoomName(roomName) ||
+            invitees is null || invitees.Length < 2 || invitees.Any(string.IsNullOrWhiteSpace) ||
+            invitees.Any(user => !InputValidator.ValidateUserName(user)) ||
+            invitees.Distinct(StringComparer.Ordinal).Count() != invitees.Length ||
+            invitees.Contains(caller, StringComparer.Ordinal))
+            throw new HubException("Invalid group call participants or room.");
+        RequireGroupCallPresence(roomName, [caller, .. invitees]);
+        var connections = invitees.ToDictionary(
+            user => user,
+            user => _cxManager.GetConnexionIds(user)?.Distinct().ToArray() ?? [],
+            StringComparer.Ordinal);
+        if (connections.Any(item => item.Value.Length == 0))
+            throw new HubException("A group call participant is unavailable.");
+        var relayOnly = await RequiresGroupRelayAsync([caller, .. invitees]);
+        return await _calls.InviteGroupAsync(roomName, caller, Context.ConnectionId,
+            connections, relayOnly, mode);
+    }
+
     public async Task AcceptCall(Guid callId)
     {
         var user = CallUser();
         var session = await _calls.GetSessionAsync(callId, user, Context.ConnectionId);
         RequireSecureLanControl(session.Transport);
-        RequireCallPresence(session.RoomName, session.Caller, session.Callee);
-        await _calls.AcceptAsync(callId, user, Context.ConnectionId,
-            await RequiresRelayAsync(session.Caller, session.Callee));
+        if (session.IsGroup)
+            RequireGroupCallPresence(session.RoomName,
+                session.Participants.Select(participant => participant.UserName).ToArray());
+        else
+            RequireCallPresence(session.RoomName, session.Caller, session.Callee);
+        var relayOnly = session.IsGroup
+            ? await RequiresGroupRelayAsync(session.Participants.Select(participant => participant.UserName).ToArray())
+            : await RequiresRelayAsync(session.Caller, session.Callee);
+        await _calls.AcceptAsync(callId, user, Context.ConnectionId, relayOnly);
     }
+
+    public Task DeclineCall(Guid callId) => _calls.EndAsync(callId, CallUser(), Context.ConnectionId);
 
     public Task EndCall(Guid callId) => _calls.EndAsync(callId, CallUser(), Context.ConnectionId);
 
@@ -60,8 +96,20 @@ public partial class ChatHub
         var user = CallUser();
         var session = await _calls.GetSessionAsync(callId, user, Context.ConnectionId);
         RequireSecureLanControl(session.Transport);
-        RequireCallPresence(session.RoomName, session.Caller, session.Callee);
-        if (!session.RelayOnly && await RequiresRelayAsync(session.Caller, session.Callee))
+        bool relayRequired;
+        if (session.IsGroup)
+        {
+            RequireGroupCallPresence(session.RoomName,
+                session.Participants.Select(participant => participant.UserName).ToArray());
+            relayRequired = await RequiresGroupRelayAsync(
+                session.Participants.Select(participant => participant.UserName).ToArray());
+        }
+        else
+        {
+            RequireCallPresence(session.RoomName, session.Caller, session.Callee);
+            relayRequired = await RequiresRelayAsync(session.Caller, session.Callee);
+        }
+        if (!session.RelayOnly && relayRequired)
         {
             await _calls.EndForUserAsync(user, "privacy-changed");
             throw new HubException("Call ended because the IP privacy policy changed. Start a new call.");
@@ -88,6 +136,28 @@ public partial class ChatHub
         if (!_cxManager.IsConnected(caller) || !_cxManager.IsConnected(callee) ||
             !_cxManager.IsPresent(room, caller) || !_cxManager.IsPresent(room, callee))
             throw new HubException("Both call participants must be present in the chat room.");
+    }
+
+    private void RequireGroupCallPresence(string room, string[] users)
+    {
+        if (users.Any(user => !_cxManager.IsConnected(user) || !_cxManager.IsPresent(room, user)))
+            throw new HubException("All group call participants must be present in the chat room.");
+    }
+
+    private async Task<bool> RequiresGroupRelayAsync(string[] users)
+    {
+        var accounts = await _dbContext.Users.AsNoTracking()
+            .Where(u => users.Contains(u.UserName))
+            .Select(u => new { u.Id, u.UserName, u.HideIpAddressInCalls })
+            .ToArrayAsync(Context.ConnectionAborted);
+        if (accounts.Length != users.Length)
+            throw new HubException("Group call participants are unavailable.");
+        var ids = accounts.Select(u => u.Id).ToArray();
+        if (await _dbContext.BlackListed.AnyAsync(
+            b => ids.Contains(b.OwnerId) && ids.Contains(b.UserId) &&
+                 b.OwnerId != b.UserId, Context.ConnectionAborted))
+            throw new HubException("Calls between these participants are not allowed.");
+        return accounts.Any(account => account.HideIpAddressInCalls);
     }
 
     private async Task<bool> RequiresRelayAsync(string caller, string callee)

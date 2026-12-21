@@ -185,6 +185,25 @@ public sealed class CallTransportRoutingTests(AvaloniaUiFixture ui)
         Assert.False(chat.OpenCallCommand.CanExecute(null));
     }, TestContext.Current.CancellationToken);
 
+    [Fact]
+    public Task Selecting_multiple_room_members_prepares_a_group_target()
+        => ui.RunAsync(async () =>
+    {
+        var signaling = new Signaling();
+        await using var lan = new LanCallViewModel(signaling);
+        await using var webRtc = new WebRtcCallViewModel(signaling);
+        var chat = new ChatViewModel(settings: new Settings())
+        {
+            LanCall = lan, VideoCall = webRtc, IsConnected = true, SelectedRoom = "General",
+            FocusedUsers = ["bob", "carol"]
+        };
+        chat.SetSelectedUsers(["bob", "carol"]);
+        var page = chat.PrepareCallPage();
+        Assert.Equal(["bob", "carol"], webRtc.Targets);
+        Assert.True(chat.OpenCallCommand.CanExecute(null));
+        Assert.False(page.ShowLanCalls);
+    }, TestContext.Current.CancellationToken);
+
     [Theory]
     [InlineData(CallTransports.LanSrtp)]
     [InlineData(CallTransports.WebRtc)]

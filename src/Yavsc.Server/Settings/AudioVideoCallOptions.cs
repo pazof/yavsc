@@ -8,6 +8,9 @@ public sealed class AudioVideoCallOptions
 
     public bool Enabled { get; set; }
     public bool EnableLanCalls { get; set; }
+    public bool EnableGroupCalls { get; set; }
+    public int MaxGroupParticipants { get; set; } = 8;
+    public string? SfuServiceUrl { get; set; }
     public string[] StunUrls { get; set; } = [];
     public string[] TurnUrls { get; set; } = [];
     public string? TurnSharedSecret { get; set; }

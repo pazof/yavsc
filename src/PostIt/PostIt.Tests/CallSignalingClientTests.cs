@@ -17,7 +17,10 @@ public sealed class CallSignalingClientTests
         var ct = TestContext.Current.CancellationToken;
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.InviteAsync("General", "bob", ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.InviteLanAsync("General", "bob", ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            client.InviteGroupAsync("General", ["bob", "carol"], ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.AcceptAsync(id, ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => client.DeclineAsync(id, ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.EndAsync(id, ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.SendAsync(id, new("offer", "sdp"), ct));
     }
@@ -54,6 +57,19 @@ public sealed class CallSignalingClientTests
         Assert.Equal(signal, JsonSerializer.Deserialize<CallSignal>(JsonSerializer.Serialize(signal, options), options));
         var lan = call with { RelayOnly = false, Transport = CallTransports.LanSrtp };
         Assert.Equal(lan, JsonSerializer.Deserialize<CallSession>(JsonSerializer.Serialize(lan, options), options));
+        var group = call with
+        {
+            Transport = CallTransports.Sfu,
+            Participants =
+            [
+                new("alice", CallParticipantRole.Host, CallParticipantState.Accepted),
+                new("bob", CallParticipantRole.Invitee, CallParticipantState.Accepted),
+                new("carol", CallParticipantRole.Invitee, CallParticipantState.Invited)
+            ]
+        };
+        Assert.True(group.IsGroup);
+        Assert.Equal(group, JsonSerializer.Deserialize<CallSession>(
+            JsonSerializer.Serialize(group, options), options));
         var endpoint = new CallSignal("rtp-endpoint",
             Endpoint: new("192.168.1.2", 5004, new string('a', 32), new string('b', 28)));
         Assert.Equal(endpoint, JsonSerializer.Deserialize<CallSignal>(JsonSerializer.Serialize(endpoint, options), options));

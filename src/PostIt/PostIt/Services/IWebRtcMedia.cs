@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -30,4 +31,11 @@ public interface IWebRtcCallSignaling : ILanCallSignaling
 {
     Task<CallSession> InviteAsync(string room, string user, CancellationToken ct = default);
     Task<CallSession> InviteAudioAsync(string room, string user, CancellationToken ct = default);
+    Task<CallSession> InviteGroupAsync(
+        string room, IReadOnlyList<string> users, CancellationToken ct = default) =>
+        Task.FromException<CallSession>(new NotSupportedException("Group calls are unavailable on this client."));
+
+    Task<CallSession> InviteGroupAudioAsync(
+        string room, IReadOnlyList<string> users, CancellationToken ct = default) =>
+        Task.FromException<CallSession>(new NotSupportedException("Group calls are unavailable on this client."));
 }

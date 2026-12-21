@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -14,6 +16,7 @@ public sealed class CallSignalingClient : IWebRtcCallSignaling, IDisposable
 
     public event Action<CallSession>? Invitation;
     public event Action<CallAccepted>? Accepted;
+    public event Action<CallParticipantChanged>? ParticipantChanged;
     public event Action<CallEnded>? Ended;
     public event Action<Guid, CallSignal>? Signal;
     public event Action? Interrupted;
@@ -26,6 +29,8 @@ public sealed class CallSignalingClient : IWebRtcCallSignaling, IDisposable
             connection.On<CallSession>(CallHubMethods.Invitation, call => Invitation?.Invoke(call)),
             connection.On<CallAccepted>(CallHubMethods.Accepted, call => Accepted?.Invoke(call)),
             connection.On<CallEnded>(CallHubMethods.Ended, call => Ended?.Invoke(call)),
+            connection.On<CallParticipantChanged>(CallHubMethods.ParticipantChanged,
+                participant => ParticipantChanged?.Invoke(participant)),
             connection.On<Guid, CallSignal>(CallHubMethods.SignalReceived,
                 (id, signal) => Signal?.Invoke(id, signal))
         ];
@@ -57,6 +62,20 @@ public sealed class CallSignalingClient : IWebRtcCallSignaling, IDisposable
         return _connection.InvokeAsync<CallSession>(CallHubMethods.InviteAudio, room, user, ct);
     }
 
+    public Task<CallSession> InviteGroupAsync(string room, IReadOnlyList<string> users, CancellationToken ct = default)
+    {
+        EnsureConnected();
+        return _connection.InvokeAsync<CallSession>(CallHubMethods.InviteGroup, room, users.ToArray(), ct);
+    }
+
+    public Task<CallSession> InviteGroupAudioAsync(
+        string room, IReadOnlyList<string> users, CancellationToken ct = default)
+    {
+        EnsureConnected();
+        return _connection.InvokeAsync<CallSession>(
+            CallHubMethods.InviteGroupAudio, room, users.ToArray(), ct);
+    }
+
     public Task AcceptAsync(Guid callId, CancellationToken ct = default)
     {
         EnsureConnected();
@@ -67,6 +86,12 @@ public sealed class CallSignalingClient : IWebRtcCallSignaling, IDisposable
     {
         EnsureConnected();
         return _connection.InvokeAsync(CallHubMethods.End, callId, ct);
+    }
+
+    public Task DeclineAsync(Guid callId, CancellationToken ct = default)
+    {
+        EnsureConnected();
+        return _connection.InvokeAsync(CallHubMethods.Decline, callId, ct);
     }
 
     public Task SendAsync(Guid callId, CallSignal signal, CancellationToken ct = default)
