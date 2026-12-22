@@ -5,6 +5,12 @@ DESTDIR=/tmp/yavsc
 APP_PATH=srv/www/yavsc
 APP_FULL_PATH=$(DESTDIR)/$(APP_PATH)
 UNITTESTEXTRA= --long-running 8 --filter-trait Category=non-reg --filter-not-trait Speed=Slow --filter-not-trait DependsOn=Native
+TEST_PROJECTS=src/PostIt/PostIt.Tests/PostIt.Tests.csproj \
+	src/test/Yavsc.Api.Tests/Yavsc.Api.Tests.csproj \
+	src/test/Yavsc.Server.Tests/Yavsc.Server.Tests.csproj \
+	src/test/Yavsc.Org.Tests/Yavsc.Org.Tests.csproj \
+	src/test/Yavsc.Blogs.Tests/Yavsc.Blogs.Tests.csproj \
+	src/test/Yavsc.Sfu.Tests/Yavsc.Sfu.Tests.csproj
 
 all:
 	dotnet build --nologo
@@ -24,16 +30,18 @@ src/Yavsc/bin/output/wwwroot:
 	dotnet --project src/Yavsc.Org/Yavsc.Org.csproj publish
 
 test: clean-test-results
-	ASPNETCORE_ENVIRONMENT=Development \
-	TESTINGPLATFORM_EXITCODE_IGNORE="110" \
-	dotnet test yavsc.sln \
-	-- --report-xunit-xml \
-  --report-xunit-html \
-	--results-directory "test-reports" \
-	$(UNITTESTEXTRA); \
-	EXITCODE=$$?; \
-	if [ $$EXITCODE -ne 0 ]; then echo "🗱💻 Tests failed, exited with code $$EXITCODE"; fi; \
-	exit $$EXITCODE
+	@dotnet clean src/PostIt/PostIt/PostIt.csproj -c $(CONFIG) --nologo
+	@set -e; \
+	for project in $(TEST_PROJECTS); do \
+		echo "🧪 Testing $$project"; \
+		ASPNETCORE_ENVIRONMENT=Development \
+		TESTINGPLATFORM_EXITCODE_IGNORE="110" \
+		dotnet test --project "$$project" \
+			--report-xunit-xml \
+			--report-xunit-html \
+			--results-directory "test-reports" \
+			$(UNITTESTEXTRA); \
+	done
 
 test-postit: 
 	ASPNETCORE_ENVIRONMENT=Development \

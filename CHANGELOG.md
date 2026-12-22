@@ -11,6 +11,10 @@
 
 * [Yavsc/Deployment] Add opt-in Yavsc.Sfu publication, systemd unit and `sfu.*` nginx generation to `contrib/Makefile`, with required URL/origin/secret validation before production installation.
 
+### Fixed
+
+* [Tests] Make the root `make test` target run `dotnet clean` on `src/PostIt/PostIt/PostIt.csproj` in the requested configuration, then execute the six test projects sequentially. This avoids selecting the Android application as a test module and clears stale Avalonia XAML resources before the PostIt tests.
+
 ## [1.0.8-rc40] - unstable
 
 ### Added
