@@ -105,13 +105,22 @@ The first profile is bounded to eight total participants and Opus audio.
 `MaxGroupParticipants` must be set from the load test for the target host
 rather than assumed to be safe for another machine.
 
-Production deployments using `contrib/Makefile`, nginx and systemd must add
-`Yavsc.Sfu` explicitly to the existing `reinstall-prod` inventory, service
-generation and nginx hosts. Keep group-call activation controlled by the
-deployment environment: the SFU systemd unit and the API's
-`AudioVideoCalls__EnableGroupCalls` must be enabled together only after the
-TURN/network capacity test. This avoids enabling group media unconditionally
-for an otherwise healthy existing installation.
+For nginx/systemd deployments driven by `contrib/Makefile`, set
+`SFU_ENABLED=true` in the selected `.preprod.env` or `.production.env`.
+That environment must also define `Sfu_PORT`, `SFU_SERVICE_URL`,
+`SFU_ALLOWED_ORIGIN` and a shared `SFU_SHARED_SECRET` of at least 32
+characters. Then use the existing deployment command:
+
+```bash
+cd contrib
+make reinstall-prod SFU_ENABLED=true
+make generate-nginx-prod SFU_ENABLED=true
+```
+
+This adds `Yavsc.Sfu` to publication, systemd and the `sfu.*` nginx vhost.
+The API receives the matching `AudioVideoCalls` variables from the same secret.
+Without `SFU_ENABLED=true`, the previous Org/Blogs/Api deployment remains
+unchanged.
 
 Expose TURN on UDP/TCP 3478, TLS/TCP 5349, and the configured **UDP relay range**
 (49160–49200 in the example). Use a publicly trusted certificate matching the

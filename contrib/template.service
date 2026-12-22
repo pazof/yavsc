@@ -27,6 +27,9 @@ Environment="ASPNETCORE_Smtp__SenderName=\"$ASPNETCORE_Smtp__SenderName\""
 Environment="ASPNETCORE_Smtp__SenderEmail=\"$ASPNETCORE_Smtp__SenderEmail\""
 Environment="ASPNETCORE_Smtp__UserName=\"$ASPNETCORE_Smtp__UserName\""
 Environment="ASPNETCORE_Smtp__Password=\"$ASPNETCORE_Smtp__Password\""
+Environment="AudioVideoCalls__EnableGroupCalls=$AUDIO_VIDEO_CALLS_ENABLED"
+Environment="AudioVideoCalls__SfuServiceUrl=$AUDIO_VIDEO_CALLS_SFU_URL"
+Environment="AudioVideoCalls__SfuSharedSecret=$AUDIO_VIDEO_CALLS_SFU_SECRET"
 
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 AmbientCapabilities=CAP_NET_BIND_SERVICE
