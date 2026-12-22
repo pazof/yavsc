@@ -4,10 +4,10 @@
   <!-- https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <AvaloniaVersionBase>12.2.1</AvaloniaVersionBase>
+    <AvaloniaVersionBase>12.2.2</AvaloniaVersionBase>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Avalonia" Version="12.2.1" /> <!--- $(AvaloniaVersionBase) -->
+    <PackageVersion Include="Avalonia" Version="12.2.2" /> <!--- $(AvaloniaVersionBase) -->
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersionBase)" />
     <PackageVersion Include="Avalonia.Desktop" Version="$(AvaloniaVersionBase)" />
     <PackageVersion Include="Avalonia.Browser" Version="$(AvaloniaVersionBase)" />
@@ -25,15 +25,15 @@
     <PackageVersion Include="DirectShowLib" Version="1.0.0" />
     <PackageVersion Include="LibVLCSharp.Avalonia" Version="3.10.2" />
     <PackageVersion Include="LibVLCSharp" Version="3.10.2" />
-    <PackageVersion Include="LiveMarkdown.Avalonia" Version="3.1.0" />
-    <PackageVersion Include="LiveMarkdown.Avalonia.Math" Version="3.1.0" />
-    <PackageVersion Include="LiveMarkdown.Avalonia.Mermaid" Version="3.1.0" />
-    <PackageVersion Include="LiveMarkdown.Avalonia.Svg.Skia" Version="3.1.0" />
+    <PackageVersion Include="LiveMarkdown.Avalonia" Version="3.2.0" />
+    <PackageVersion Include="LiveMarkdown.Avalonia.Math" Version="3.2.0" />
+    <PackageVersion Include="LiveMarkdown.Avalonia.Mermaid" Version="3.2.0" />
+    <PackageVersion Include="LiveMarkdown.Avalonia.Svg.Skia" Version="3.2.0" />
     <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <PackageVersion Include="VideoLAN.LibVLC.Android" Version="3.7.0-beta" />
     <PackageVersion Include="Live.Avalonia" Version="1.4.2" />
-    <PackageVersion Include="Mapsui" Version="5.2.0" />
-    <PackageVersion Include="Mapsui.Avalonia12" Version="5.2.0" />
+    <PackageVersion Include="Mapsui" Version="5.3.0" />
+    <PackageVersion Include="Mapsui.Avalonia12" Version="5.3.0" />
     <PackageVersion Include="MarkdownViewer.Core" Version="1.0.6-47" />
     <PackageVersion Include="Markdown.Avalonia.Tight" Version="12.0.2" />
     <PackageVersion Include="Material.Avalonia" Version="3.22.1" />
