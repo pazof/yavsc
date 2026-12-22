@@ -8,6 +8,7 @@
       "name": "Compound",
       "configurations": [
         "PostIt Desktop",
+        "Yavsc SFU",
         "Yavsc API",
         "Yavsc Org",
         "Yavsc Blogs"
@@ -45,12 +46,28 @@
       "port": 55555
     },
     {
+      "name": "Yavsc SFU",
+      "type": "coreclr",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/Yavsc.Sfu/bin/Debug/net11.0/Yavsc.Sfu.dll",
+      "cwd": "${workspaceFolder}/src/Yavsc.Sfu",
+      "env": {
+        "ASPNETCORE_URLS": "https://localhost:7184;http://localhost:5128",
+        "Sfu__SharedSecret": "${input:yavscSfuSecret}",
+        "Sfu__AllowedOrigins__0": "http://localhost"
+      },
+      "preLaunchTask": "build-yavsc-sfu"
+    },
+    {
       "name": "Yavsc API",
       "type": "coreclr",
       "request": "launch",
       "program": "${workspaceFolder}/src/Yavsc.Api/bin/Debug/net11.0/Yavsc.Api.dll",
       "env": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "AudioVideoCalls__EnableGroupCalls": "true",
+        "AudioVideoCalls__SfuServiceUrl": "https://localhost:7184",
+        "AudioVideoCalls__SfuSharedSecret": "${input:yavscSfuSecret}"
       },
       "cwd": "${workspaceFolder}/src/Yavsc.Api"
     },
@@ -74,6 +91,14 @@
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
       "cwd": "${workspaceFolder}/src/Yavsc.Blogs",
+    }
+  ],
+  "inputs": [
+    {
+      "id": "yavscSfuSecret",
+      "type": "promptString",
+      "description": "Secret HMAC partagé entre Yavsc.Api et Yavsc.Sfu (32 caractères minimum)",
+      "password": true
     }
   ]
 }

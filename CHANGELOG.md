@@ -7,6 +7,8 @@
 
 * [PostIt/Calls] Add group call invitations and participant state across SignalR, PostIt room multi-selection, Desktop, Android, and a Browser WebRTC adapter. Group sessions keep one accepted device per account, enforce relay-only policy per participant, and leave SFU media publishing behind an explicit configuration gate.
 
+* [PostIt/SFU] Activate group audio through a self-hosted .NET SIPSorcery sidecar using WHIP/WHEP, short scoped JWT access, relay-only TURN policy, and Browser, Android, and Linux Desktop media adapters. Add optional Compose deployment, health checks, cleanup limits, and focused SFU/security regressions while leaving group video disabled.
+
 ## [1.0.8-rc40] - unstable
 
 ### Added

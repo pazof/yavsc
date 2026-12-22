@@ -35,6 +35,7 @@
   <ItemGroup>
     <AndroidMavenLibrary Include="io.github.webrtc-sdk:android" Version="150.7871.04" Bind="false" VerifyDependencies="false" />
     <AndroidJavaSource Update="Services/WebRtcPeer.java" Bind="false" />
+    <AndroidJavaSource Update="Services/GroupWebRtcPeer.java" Bind="false" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\PostIt\PostIt.csproj" />

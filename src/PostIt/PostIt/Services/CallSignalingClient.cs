@@ -94,6 +94,14 @@ public sealed class CallSignalingClient : IWebRtcCallSignaling, IDisposable
         return _connection.InvokeAsync(CallHubMethods.Decline, callId, ct);
     }
 
+    public Task<CallMediaAccess> GetGroupMediaAccessAsync(
+        Guid callId, CancellationToken ct = default)
+    {
+        EnsureConnected();
+        return _connection.InvokeAsync<CallMediaAccess>(
+            CallHubMethods.GetGroupMediaAccess, callId, ct);
+    }
+
     public Task SendAsync(Guid callId, CallSignal signal, CancellationToken ct = default)
     {
         EnsureConnected();

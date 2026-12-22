@@ -32,6 +32,9 @@ internal static class PlatformBootstrap
             Platform.CreateWebRtcMedia = () => System.OperatingSystem.IsAndroidVersionAtLeast(26)
                 ? new AndroidWebRtcMedia()
                 : throw new System.PlatformNotSupportedException("Android 8 requis pour WebRTC.");
+            Platform.CreateGroupWebRtcMedia = () => System.OperatingSystem.IsAndroidVersionAtLeast(26)
+                ? new AndroidGroupWebRtcMedia()
+                : throw new System.PlatformNotSupportedException("Android 8 requis pour les appels de groupe.");
             Platform.GetWebRtcDevices = AndroidLanCallMedia.GetDevices;
             Platform.GetLanCallDevices = AndroidLanCallMedia.GetDevices;
             Platform.CreateLanCallMedia = (address, port) =>

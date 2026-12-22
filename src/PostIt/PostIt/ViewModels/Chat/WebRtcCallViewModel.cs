@@ -18,6 +18,7 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
 {
     private readonly IWebRtcCallSignaling _signaling;
     private readonly Func<IWebRtcMedia> _createMedia;
+    private readonly Func<IGroupWebRtcMedia>? _createGroupMedia;
     private readonly Settings? _settings;
     private readonly Func<string, Task<Bitmap?>>? _loadAvatar;
     private readonly SemaphoreSlim _events = new(1);
@@ -25,12 +26,14 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
     private CancellationTokenSource? _callLifetime;
     private CallSession? _call;
     private IWebRtcMedia? _media;
+    private IGroupWebRtcMedia? _groupMedia;
     private WebRtcMediaStatus? _mediaStatus;
     private Action<CallSignal>? _sendSignal;
     private Action<WebRtcMediaStatus>? _receiveStatus;
     private bool _caller;
     private bool _accepted;
     private bool _disposed;
+    private bool _groupMuted;
     private string? _camera;
     private string? _microphone;
 
@@ -40,10 +43,12 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial CaptureDevice? Microphone { get; set; }
     [ObservableProperty] public partial bool AllowAddressDisclosure { get; set; }
     [ObservableProperty] public partial string Target { get; set; } = "";
-    [ObservableProperty] public partial string[] Targets { get; set; } = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsGroupSelection), nameof(CanInviteVideo))]
+    public partial string[] Targets { get; set; } = [];
     [ObservableProperty] public partial string Room { get; set; } = "";
     [ObservableProperty] public partial string Status { get; set; } = "Appel WebRTC : aucun appel.";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanConfigure)), NotifyPropertyChangedFor(nameof(IsAudioCall))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanConfigure)), NotifyPropertyChangedFor(nameof(IsAudioCall)),
+        NotifyPropertyChangedFor(nameof(CanInviteVideo))]
     public partial bool Busy { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanConfigure))]
     public partial bool Incoming { get; set; }
@@ -57,15 +62,31 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
     public bool IsAudioCall => Busy && AudioOnly;
     public bool CanConfigure => !Busy || Incoming;
     public bool IsGroupCall => _call?.IsGroup == true;
+    public bool IsGroupSelection => Targets.Length > 1 || IsGroupCall;
+    public bool CanInviteVideo => !Busy && !IsGroupSelection;
     public ObservableCollection<CallParticipant> Participants { get; } = [];
+    [ObservableProperty] public partial CallMediaAccess? GroupMediaAccess { get; set; }
+    public bool GroupMuted
+    {
+        get => _groupMuted;
+        set
+        {
+            if (_groupMuted == value) return;
+            _groupMuted = value;
+            _groupMedia?.SetMuted(value);
+            OnPropertyChanged();
+        }
+    }
 
     public WebRtcCallViewModel(IWebRtcCallSignaling signaling, Func<IWebRtcMedia>? createMedia = null,
+        Func<IGroupWebRtcMedia>? createGroupMedia = null,
         Settings? settings = null, Func<string, Task<Bitmap?>>? loadAvatar = null)
     {
         _signaling = signaling;
         _settings = settings;
         _loadAvatar = loadAvatar;
         _createMedia = createMedia ?? Platform.CreateWebRtcMedia ?? (() => new LinuxWebRtcMedia());
+        _createGroupMedia = createGroupMedia ?? Platform.CreateGroupWebRtcMedia;
         signaling.Invitation += OnInvitation;
         signaling.Accepted += OnAccepted;
         signaling.ParticipantChanged += OnParticipantChanged;
@@ -144,12 +165,15 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
     private Task InviteCoreAsync(bool audioOnly) => RunAsync(async () =>
     {
         if (Busy) throw new InvalidOperationException("Un appel est deja en cours.");
-        SelectDevices(audioOnly);
         var targets = Targets.Length > 0 ? Targets : [Target];
         targets = targets.Where(target => !string.IsNullOrWhiteSpace(target))
             .Select(target => target.Trim()).Distinct(StringComparer.Ordinal).ToArray();
         if (targets.Length == 0 || string.IsNullOrWhiteSpace(Room))
             throw new InvalidOperationException("Selectionnez une salle jointe et un autre utilisateur.");
+        if (targets.Length >= 2 && !audioOnly)
+            throw new InvalidOperationException(
+                "La video de groupe n'est pas encore disponible ; lancez un appel audio.");
+        SelectDevices(audioOnly);
         _callLifetime = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _caller = true;
         AudioOnly = audioOnly;
@@ -168,6 +192,8 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
         Status = _call.IsGroup
             ? $"Invitation envoyee a {targets.Length} participants ; attente de leur consentement."
             : $"Invitation envoyee a {_call.Callee} ; attente du consentement.";
+        if (_call.IsGroup)
+            await StartGroupMediaAsync(_call);
     });
 
     [RelayCommand]
@@ -229,9 +255,7 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
         Incoming = false;
         if (_call.Transport == CallTransports.Sfu)
         {
-            Status = _call.RelayOnly
-                ? "Session de groupe acceptee ; attente du service SFU en mode relais."
-                : "Session de groupe acceptee ; attente du service SFU.";
+            await StartGroupMediaAsync(_call);
             return;
         }
         var configuration = new WebRtcMediaConfiguration(accepted.IceServers, _call.RelayOnly,
@@ -297,14 +321,57 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
         await _media.HandleSignalAsync(signal, _callLifetime!.Token);
     });
 
-    private void OnParticipantChanged(CallParticipantChanged changed) => Queue(() =>
+    private void OnParticipantChanged(CallParticipantChanged changed) => Queue(async () =>
     {
-        if (_call?.Id != changed.CallId) return Task.CompletedTask;
+        if (_call?.Id != changed.CallId) return;
         _call = changed.Session;
         UpdateParticipants(_call);
         Status = $"{changed.Participant.UserName} : {ParticipantStateLabel(changed.Participant.State)}.";
-        return Task.CompletedTask;
+        if (_groupMedia is not null && changed.Participant.State == CallParticipantState.Accepted)
+        {
+            var access = await _signaling.GetGroupMediaAccessAsync(
+                _call.Id, _callLifetime!.Token);
+            GroupMediaAccess = access;
+            await _groupMedia.RefreshSubscriptionAsync(access, _callLifetime.Token);
+        }
     });
+
+    private async Task StartGroupMediaAsync(CallSession call)
+    {
+        if (call.Transport != CallTransports.Sfu || !call.IsGroup) return;
+        if (_createGroupMedia is null)
+        {
+            Status = "Appels audio de groupe indisponibles sur cette plateforme.";
+            return;
+        }
+        if (_groupMedia is not null) return;
+        var access = await _signaling.GetGroupMediaAccessAsync(call.Id, _callLifetime!.Token);
+        if (call.RelayOnly && access.IceServers.All(server =>
+            server.Urls.All(url => !WebRtcPrivacy.IsTurn(url))))
+            throw new InvalidOperationException("Masquage IP : aucun TURN n'est disponible pour le groupe.");
+        GroupMediaAccess = access;
+        var media = _groupMedia = _createGroupMedia();
+        media.StatusChanged += status => Queue(() =>
+        {
+            if (_groupMedia != media || _call?.Id != call.Id) return Task.CompletedTask;
+            if (status.PublishState is "failed" or "closed" or "disconnected" ||
+                status.SubscribeState is "failed" or "closed" or "disconnected")
+                throw new InvalidOperationException(
+                    "Connexion SFU interrompue ; aucun repli automatique.");
+            if (call.RelayOnly &&
+                (status.PublishCandidateType != "relay" || status.SubscribeCandidateType != "relay") &&
+                status.PublishState == "connected" && status.SubscribeState == "connected")
+                throw new InvalidOperationException(
+                    "Masquage IP : une connexion SFU n'est pas confirmee comme relayee.");
+            Status = status.SubscribeState == "connected" && status.PublishState == "connected"
+                ? $"Audio de groupe etabli ; {Participants.Count(participant =>
+                    participant.State == CallParticipantState.Accepted)} participant(s)."
+                : "Connexion audio au service SFU...";
+            return Task.CompletedTask;
+        });
+        await media.StartAsync(new(access, _microphone ?? "", 8), _callLifetime.Token);
+        _ = MonitorGroupAsync(call.Id, media, _callLifetime.Token);
+    }
 
     private void UpdateParticipants(CallSession session)
     {
@@ -312,6 +379,8 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
         foreach (var participant in session.Participants)
             Participants.Add(participant);
         OnPropertyChanged(nameof(IsGroupCall));
+        OnPropertyChanged(nameof(IsGroupSelection));
+        OnPropertyChanged(nameof(CanInviteVideo));
     }
 
     private static string ParticipantStateLabel(CallParticipantState state) => state switch
@@ -383,6 +452,38 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
+    private async Task MonitorGroupAsync(
+        Guid id, IGroupWebRtcMedia media, CancellationToken ct)
+    {
+        try
+        {
+            while (_call?.Id == id && GroupMediaAccess is { } access)
+            {
+                var delay = access.ExpiresAt - DateTimeOffset.UtcNow -
+                    TimeSpan.FromSeconds(45);
+                if (delay <= TimeSpan.Zero) delay = TimeSpan.Zero;
+                var completed = await Task.WhenAny(
+                    media.Completion, Task.Delay(delay, ct));
+                if (completed == media.Completion)
+                {
+                    await media.Completion;
+                    throw new InvalidOperationException(
+                        "Le service media du groupe s'est arrete.");
+                }
+                var refreshed = await _signaling.GetGroupMediaAccessAsync(id, ct);
+                GroupMediaAccess = refreshed;
+                await media.RefreshSubscriptionAsync(refreshed, ct);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            Queue(() => _call?.Id == id && ReferenceEquals(_groupMedia, media)
+                ? FailAsync(error)
+                : Task.CompletedTask);
+        }
+    }
+
     private void Queue(Func<Task> action) => Dispatcher.UIThread.Post(async () => await RunAsync(action));
 
     private async Task RunAsync(Func<Task> action)
@@ -416,7 +517,9 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
         Incoming = Busy = _accepted = false;
         _callLifetime?.Cancel();
         var media = _media;
+        var groupMedia = _groupMedia;
         _media = null;
+        _groupMedia = null;
         _mediaStatus = null;
         try
         {
@@ -426,6 +529,8 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
                 media.StatusChanged -= _receiveStatus;
                 await media.DisposeAsync();
             }
+            if (groupMedia is not null)
+                await groupMedia.DisposeAsync();
         }
         finally
         {
@@ -435,6 +540,9 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
             RemoteAvatar?.Dispose();
             RemoteAvatar = null;
             AvatarStatus = "";
+            GroupMediaAccess = null;
+            _groupMuted = false;
+            OnPropertyChanged(nameof(GroupMuted));
             AudioOnly = false;
             _sendSignal = null;
             _receiveStatus = null;

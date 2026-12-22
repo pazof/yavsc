@@ -54,15 +54,42 @@ public sealed class WebRtcCallViewModelTests(AvaloniaUiFixture ui)
         var media = new Media();
         await using var vm = Configure(signaling, media);
         vm.Targets = ["bob", "carol"];
-        await vm.InviteCommand.ExecuteAsync(null);
+        await vm.InviteAudioCommand.ExecuteAsync(null);
         Assert.True(vm.Busy);
         Assert.True(vm.IsGroupCall);
         Assert.Equal(["bob", "carol"], signaling.GroupUsers);
         Assert.Equal(["alice", "bob", "carol"], vm.Participants.Select(participant => participant.UserName));
         Assert.Null(media.Configuration);
         signaling.Ready();
-        await WaitAsync(() => vm.Status.Contains("Session de groupe acceptee"));
+        await WaitAsync(() => vm.Status.Contains("indisponibles"));
         Assert.Null(media.Configuration);
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task Group_audio_starts_whip_whep_media_and_refreshes_on_participant_acceptance()
+        => ui.RunAsync(async () =>
+    {
+        var signaling = new Signaling(true);
+        var media = new GroupMedia();
+        await using var vm = new WebRtcCallViewModel(
+            signaling, () => new Media(), () => media)
+        {
+            Microphone = new("Mic", "default"),
+            Target = "bob",
+            Targets = ["bob", "carol"],
+            Room = "General"
+        };
+
+        await vm.InviteAudioCommand.ExecuteAsync(null);
+        await WaitAsync(() => media.Configuration is not null);
+        Assert.NotNull(media.Configuration);
+        Assert.EndsWith("/whip/call", media.Configuration!.Access.WhipUrl);
+        Assert.EndsWith("/whep/call", media.Configuration.Access.WhepUrl);
+
+        signaling.Participant("bob");
+        await WaitAsync(() => media.Refreshes.Count == 1);
+        await vm.HangupAsync();
+        Assert.True(media.Disposed);
     }, TestContext.Current.CancellationToken);
 
     [Theory]
@@ -378,6 +405,7 @@ public sealed class WebRtcCallViewModelTests(AvaloniaUiFixture ui)
         public List<CallSignal> Sent { get; } = [];
         public List<Guid> EndedCalls { get; } = [];
         public string[] GroupUsers { get; private set; } = [];
+        public event Action<CallParticipantChanged>? ParticipantChanged;
         public Task<CallSession> InviteAsync(string room, string user, CancellationToken ct = default) => Task.FromResult(Call);
         public Task<CallSession> InviteAudioAsync(string room, string user, CancellationToken ct = default)
         {
@@ -398,6 +426,15 @@ public sealed class WebRtcCallViewModelTests(AvaloniaUiFixture ui)
             Call = GroupCall(room, GroupUsers, relay) with { DisplayMode = CallDisplayMode.AudioOnly };
             return Task.FromResult(Call);
         }
+        public Task<CallMediaAccess> GetGroupMediaAccessAsync(
+            Guid callId, CancellationToken ct = default) => Task.FromResult(new CallMediaAccess(
+                "https://sfu.example.test",
+                "https://sfu.example.test/whip/call",
+                "https://sfu.example.test/whep/call",
+                "publish",
+                "subscribe",
+                DateTimeOffset.UtcNow.AddMinutes(5),
+                Turn));
         public Task<CallSession> InviteLanAsync(string room, string user, CancellationToken ct = default) =>
             throw new InvalidOperationException("Legacy LAN transport must not be used");
         public Task<CallSession> InviteLanAudioAsync(string room, string user, CancellationToken ct = default) =>
@@ -418,6 +455,10 @@ public sealed class WebRtcCallViewModelTests(AvaloniaUiFixture ui)
         public void Receive(CallSignal signal) => Signal?.Invoke(Call.Id, signal);
         public void End() => Ended?.Invoke(new(Call.Id, "ended"));
         public void Disconnect() => Interrupted?.Invoke();
+        public void Participant(string user) => ParticipantChanged?.Invoke(new(
+            Call.Id,
+            new(user, CallParticipantRole.Invitee, CallParticipantState.Accepted),
+            Call));
 
         private static CallSession GroupCall(string room, string[] users, bool relay) =>
             new(Guid.NewGuid(), room, "alice", users[0], relay,
@@ -430,5 +471,34 @@ public sealed class WebRtcCallViewModelTests(AvaloniaUiFixture ui)
                         new CallParticipant(user, CallParticipantRole.Invitee, CallParticipantState.Invited))
                 ]
             };
+    }
+
+    private sealed class GroupMedia : IGroupWebRtcMedia
+    {
+        private readonly TaskCompletionSource _completion =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public event Action<GroupWebRtcMediaStatus>? StatusChanged;
+        public Task Completion => _completion.Task;
+        public GroupWebRtcMediaConfiguration? Configuration { get; private set; }
+        public List<CallMediaAccess> Refreshes { get; } = [];
+        public bool Disposed { get; private set; }
+        public Task StartAsync(GroupWebRtcMediaConfiguration configuration, CancellationToken ct)
+        {
+            Configuration = configuration;
+            StatusChanged?.Invoke(new("connected", "connected", "relay", "relay", 1));
+            return Task.CompletedTask;
+        }
+        public Task RefreshSubscriptionAsync(CallMediaAccess access, CancellationToken ct)
+        {
+            Refreshes.Add(access);
+            return Task.CompletedTask;
+        }
+        public void SetMuted(bool muted) { }
+        public ValueTask DisposeAsync()
+        {
+            Disposed = true;
+            _completion.TrySetResult();
+            return ValueTask.CompletedTask;
+        }
     }
 }

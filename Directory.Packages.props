@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="DotMarkdown" Version="0.3.0" />
+    <PackageVersion Include="SIPSorcery" Version="10.0.23" />
     <PackageVersion Include="xFFmpeg.NET" Version="7.4.0" />
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
@@ -51,8 +52,6 @@
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="xunit.v3.common" Version="4.0.4" />
     <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.4" />
-    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
-
     <PackageVersion Include="Google.Apis.Calendar.v3" Version="1.78.0.4320" />
     <PackageVersion Include="Magick.NET-Q8-AnyCPU" Version="15.1.2" />
     <PackageVersion Include="MailKit" Version="5.1.0" />

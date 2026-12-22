@@ -20,6 +20,7 @@ internal sealed partial class Program
         Platform.AuthenticationRedirectUri = BrowserAuthenticationInterop.GetCallbackUri();
         Platform.LoginRequiresUserGesture = true;
         Platform.CreateWebRtcMedia = () => new BrowserWebRtcMedia();
+        Platform.CreateGroupWebRtcMedia = () => new BrowserGroupWebRtcMedia();
         Platform.GetWebRtcDevices = () => new(
             [new CaptureDevice("Caméra par défaut", "default")],
             [new CaptureDevice("Microphone par défaut", "default")]);

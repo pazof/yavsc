@@ -42,13 +42,18 @@
                     IsChecked="{Binding AllowAddressDisclosure}" IsEnabled="{Binding CanConfigure}"
                     IsVisible="{Binding !RemoteVideo}" />
           <WrapPanel>
-            <Button x:Name="WebRtcVideoInvite" Content="Appeler en audio-video" Command="{Binding InviteCommand}" IsEnabled="{Binding !Busy}"
-                    IsVisible="{Binding !$parent[ContentPage].((vm:CallPageViewModel)DataContext).IsAudioPage}" Margin="0,0,8,4" />
+            <Button x:Name="WebRtcVideoInvite" Content="Appeler en audio-video" Command="{Binding InviteCommand}"
+                    IsEnabled="{Binding CanInviteVideo}"
+                    IsVisible="{Binding !$parent[ContentPage].((vm:CallPageViewModel)DataContext).IsAudioPage}"
+                    Margin="0,0,8,4" />
             <Button Content="Appeler en audio" Command="{Binding InviteAudioCommand}" IsEnabled="{Binding !Busy}" Margin="0,0,8,4" />
             <Button Content="Accepter" Command="{Binding AcceptCommand}" IsEnabled="{Binding Incoming}" Margin="0,0,8,4" />
             <Button Content="Refuser / Raccrocher" Command="{Binding HangupCommand}" IsEnabled="{Binding Busy}" Margin="0,0,8,4" />
           </WrapPanel>
           <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+          <CheckBox Content="Couper mon micro dans le groupe"
+                    IsChecked="{Binding GroupMuted, Mode=TwoWay}"
+                    IsVisible="{Binding IsGroupSelection}" />
           <ItemsControl ItemsSource="{Binding Participants}" IsVisible="{Binding IsGroupCall}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="calls:CallParticipant">

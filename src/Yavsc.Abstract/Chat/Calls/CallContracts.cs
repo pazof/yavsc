@@ -13,6 +13,7 @@ public static class CallHubMethods
     public const string InviteGroupAudio = "InviteGroupAudioCall";
     public const string Accept = "AcceptCall";
     public const string Decline = "DeclineCall";
+    public const string GetGroupMediaAccess = "GetGroupCallMediaAccess";
     public const string End = "EndCall";
     public const string Signal = "SendCallSignal";
     public const string Invitation = "CallInvitation";
@@ -23,7 +24,8 @@ public static class CallHubMethods
 }
 
 public sealed record ContactPreferences(bool AllowAudioCalls, bool AllowVideoCalls, bool AllowPrivateMessages,
-    bool SupportsAudioOnly = false, bool SupportsLanAudioOnly = false);
+    bool SupportsAudioOnly = false, bool SupportsLanAudioOnly = false,
+    bool SupportsGroupAudio = false);
 
 public enum CallDisplayMode
 {
@@ -112,8 +114,12 @@ public sealed record CallEnded(Guid CallId, string Reason);
 
 public sealed record CallMediaAccess(
     string ServiceUrl,
-    string Token,
-    DateTimeOffset ExpiresAt);
+    string WhipUrl,
+    string WhepUrl,
+    string PublishToken,
+    string SubscribeToken,
+    DateTimeOffset ExpiresAt,
+    CallIceServer[] IceServers);
 
 public sealed record CallSignal(
     string Kind, string? Sdp = null, string? Candidate = null,

@@ -146,7 +146,8 @@ public sealed class ChatHubConnection : IAsyncDisposable
                 _api.Settings.AllowPrivateMessages, Platform.CreateWebRtcMedia != null ||
                 (OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid()),
                 Platform.CreateLanCallMedia != null ||
-                (OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid())), ct);
+                (OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid()),
+                Platform.CreateGroupWebRtcMedia != null), ct);
 
     public async Task StopAsync(CancellationToken ct = default)
     {

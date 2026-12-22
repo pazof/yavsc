@@ -12,6 +12,7 @@ public class AudioRecorder : IDisposable
     IPCMProcessor processor;
 
     public bool processing { get; private set; }
+    public int SampleRate => recorder.SampleRate;
 
     public AudioRecorder(IPCMProcessor processor, int frameLength=512, int deviceIndex = -1)
     {

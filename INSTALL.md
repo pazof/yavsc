@@ -77,11 +77,41 @@ Group invitations require `EnableGroupCalls` and an HTTPS-accessible
 `SfuServiceUrl`. The SFU is intentionally deployed as a separate service beside
 the API; Yavsc remains responsible for authentication, room membership,
 participant consent, privacy policy and call lifetime. The current client
-foundation supports group invitations and participant state. It does not yet
-publish or subscribe multiple SFU media tracks, so keep `EnableGroupCalls`
-disabled until the SFU selected for the deployment has completed its
-capacity/privacy compatibility test. `MaxGroupParticipants` must be set from
-that test rather than assumed to be safe for the host.
+foundation supports group invitations, WHIP audio publication and WHEP audio
+subscription on Browser, Android and Desktop Linux. Group video remains
+disabled. Keep `EnableGroupCalls` disabled until the SFU service and capacity
+test for the deployment are complete.
+
+Generate one shared secret and inject the same value into Yavsc.Api and
+Yavsc.Sfu:
+
+```bash
+openssl rand -hex 32
+export YAVSC_SFU_SHARED_SECRET='<generated-secret>'
+export YAVSC_PUBLIC_ORIGIN='https://postit.example.org'
+docker compose --profile calls up --build sfu
+```
+
+Configure `AudioVideoCalls__SfuSharedSecret` on the API with the same value and
+set `AudioVideoCalls__SfuServiceUrl=https://sfu.example.org`. The `.NET` SFU
+process only receives the secret through `Sfu__SharedSecret`; never commit it
+to `appsettings.json`. Expose WHIP/WHEP through HTTPS and allow the PostIt
+origin listed in `Sfu__AllowedOrigins`; `Location`, POST, DELETE and the
+`Authorization`/`Content-Type` headers must pass through the reverse proxy.
+Publish the configured UDP ICE range (`20000-20100` in Compose) directly on the
+SFU host; do not proxy these RTP packets through HTTP.
+
+The first profile is bounded to eight total participants and Opus audio.
+`MaxGroupParticipants` must be set from the load test for the target host
+rather than assumed to be safe for another machine.
+
+Production deployments using `contrib/Makefile`, nginx and systemd must add
+`Yavsc.Sfu` explicitly to the existing `reinstall-prod` inventory, service
+generation and nginx hosts. Keep group-call activation controlled by the
+deployment environment: the SFU systemd unit and the API's
+`AudioVideoCalls__EnableGroupCalls` must be enabled together only after the
+TURN/network capacity test. This avoids enabling group media unconditionally
+for an otherwise healthy existing installation.
 
 Expose TURN on UDP/TCP 3478, TLS/TCP 5349, and the configured **UDP relay range**
 (49160–49200 in the example). Use a publicly trusted certificate matching the

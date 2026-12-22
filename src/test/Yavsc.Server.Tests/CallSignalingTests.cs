@@ -33,6 +33,7 @@ public sealed class CallSignalingTests
             Enabled = true,
             EnableGroupCalls = true,
             SfuServiceUrl = "https://sfu.example.test",
+            SfuSharedSecret = "test-only-sfu-secret-which-is-long-enough",
             StunUrls = ["stun:stun.example.test:3478"],
             TurnUrls = ["turn:turn.example.test:3478?transport=udp", "turns:turn.example.test:5349?transport=tcp"],
             TurnSharedSecret = "test-only-secret"
@@ -45,6 +46,10 @@ public sealed class CallSignalingTests
         }
         public Task<CallSession> Invite(bool relay = false) =>
             Service.InviteAsync("General", "alice", "bob", "alice-device", ["bob-1", "bob-2"], relay);
+        public Task EnableGroupAudioAsync(params string[] connections) =>
+            Task.WhenAll(connections.Select(connection =>
+                Service.SetContactPreferencesAsync(
+                    connection, new(true, true, true, true, false, true))));
         public void Dispose() => Service.Dispose();
     }
 
@@ -132,12 +137,13 @@ public sealed class CallSignalingTests
     public async Task Group_invitation_represents_host_and_all_invitees_without_granting_media_signaling()
     {
         using var f = new Fixture();
+        await f.EnableGroupAudioAsync("alice-device", "bob-1", "bob-2", "carol-1");
         var call = await f.Service.InviteGroupAsync("General", "alice", "alice-device",
             new Dictionary<string, string[]>
             {
                 ["bob"] = ["bob-1", "bob-2"],
                 ["carol"] = ["carol-1"]
-            }, relayOnly: false);
+            }, relayOnly: false, displayMode: CallDisplayMode.AudioOnly);
 
         Assert.True(call.IsGroup);
         Assert.Equal(CallTransports.Sfu, call.Transport);
@@ -168,15 +174,26 @@ public sealed class CallSignalingTests
         };
         f.Options.EnableGroupCalls = false;
         await Assert.ThrowsAsync<HubException>(() =>
-            f.Service.InviteGroupAsync("General", "alice", "alice-device", invitees, false));
+            f.Service.InviteGroupAsync("General", "alice", "alice-device", invitees, false,
+                CallDisplayMode.AudioOnly));
         f.Options.EnableGroupCalls = true;
         f.Options.SfuServiceUrl = "http://sfu.example.test";
         await Assert.ThrowsAsync<HubException>(() =>
-            f.Service.InviteGroupAsync("General", "alice", "alice-device", invitees, false));
+            f.Service.InviteGroupAsync("General", "alice", "alice-device", invitees, false,
+                CallDisplayMode.AudioOnly));
         f.Options.SfuServiceUrl = "https://sfu.example.test";
+        f.Options.SfuSharedSecret = "short";
+        await Assert.ThrowsAsync<HubException>(() =>
+            f.Service.InviteGroupAsync("General", "alice", "alice-device", invitees, false,
+                CallDisplayMode.AudioOnly));
+        f.Options.SfuSharedSecret = "test-only-sfu-secret-which-is-long-enough";
+        await Assert.ThrowsAsync<HubException>(() =>
+            f.Service.InviteGroupAsync("General", "alice", "alice-device",
+                invitees, false, CallDisplayMode.AudioVideo));
         f.Options.MaxGroupParticipants = 2;
         await Assert.ThrowsAsync<HubException>(() =>
-            f.Service.InviteGroupAsync("General", "alice", "alice-device", invitees, false));
+            f.Service.InviteGroupAsync("General", "alice", "alice-device", invitees, false,
+                CallDisplayMode.AudioOnly));
         Assert.Empty(f.Hub.Messages);
     }
 
@@ -184,12 +201,13 @@ public sealed class CallSignalingTests
     public async Task Group_acceptance_is_per_account_and_all_other_devices_are_dismissed()
     {
         using var f = new Fixture();
+        await f.EnableGroupAudioAsync("alice-device", "bob-1", "bob-2", "carol-1");
         var call = await f.Service.InviteGroupAsync("General", "alice", "alice-device",
             new Dictionary<string, string[]>
             {
                 ["bob"] = ["bob-1", "bob-2"],
                 ["carol"] = ["carol-1"]
-            }, relayOnly: true);
+            }, relayOnly: true, displayMode: CallDisplayMode.AudioOnly);
 
         await f.Service.AcceptAsync(call.Id, "bob", "bob-1", relayOnly: true);
         await Assert.ThrowsAsync<HubException>(() =>
@@ -206,15 +224,44 @@ public sealed class CallSignalingTests
     }
 
     [Fact]
-    public async Task Group_decline_does_not_end_while_another_invitation_is_pending()
+    public async Task Group_media_access_is_scoped_to_an_accepted_device()
     {
         using var f = new Fixture();
+        await f.EnableGroupAudioAsync("alice-device", "bob-1", "carol-1");
         var call = await f.Service.InviteGroupAsync("General", "alice", "alice-device",
             new Dictionary<string, string[]>
             {
                 ["bob"] = ["bob-1"],
                 ["carol"] = ["carol-1"]
-            }, relayOnly: false);
+            }, relayOnly: true, displayMode: CallDisplayMode.AudioOnly);
+
+        await Assert.ThrowsAsync<HubException>(() =>
+            f.Service.GetGroupMediaAccessAsync(call.Id, "bob", "bob-1"));
+        var hostAccess = await f.Service.GetGroupMediaAccessAsync(
+            call.Id, "alice", "alice-device");
+        Assert.EndsWith($"/whip/{call.Id:N}", hostAccess.WhipUrl);
+        Assert.EndsWith($"/whep/{call.Id:N}", hostAccess.WhepUrl);
+        Assert.NotEqual(hostAccess.PublishToken, hostAccess.SubscribeToken);
+        Assert.Single(hostAccess.IceServers);
+
+        await f.Service.AcceptAsync(call.Id, "bob", "bob-1", true);
+        var access = await f.Service.GetGroupMediaAccessAsync(call.Id, "bob", "bob-1");
+        Assert.True(access.ExpiresAt > f.Clock.Now);
+        await Assert.ThrowsAsync<HubException>(() =>
+            f.Service.GetGroupMediaAccessAsync(call.Id, "bob", "other-device"));
+    }
+
+    [Fact]
+    public async Task Group_decline_does_not_end_while_another_invitation_is_pending()
+    {
+        using var f = new Fixture();
+        await f.EnableGroupAudioAsync("alice-device", "bob-1", "carol-1");
+        var call = await f.Service.InviteGroupAsync("General", "alice", "alice-device",
+            new Dictionary<string, string[]>
+            {
+                ["bob"] = ["bob-1"],
+                ["carol"] = ["carol-1"]
+            }, relayOnly: false, displayMode: CallDisplayMode.AudioOnly);
 
         await f.Service.EndAsync(call.Id, "bob", "bob-1");
         var session = await f.Service.GetSessionAsync(call.Id, "carol", "carol-1");

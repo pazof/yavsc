@@ -78,16 +78,45 @@ public partial class ChatHub
         RequireSecureLanControl(session.Transport);
         if (session.IsGroup)
             RequireGroupCallPresence(session.RoomName,
-                session.Participants.Select(participant => participant.UserName).ToArray());
+                session.Participants
+                    .Where(participant => participant.State is CallParticipantState.Invited or
+                        CallParticipantState.Accepted)
+                    .Select(participant => participant.UserName).ToArray());
         else
             RequireCallPresence(session.RoomName, session.Caller, session.Callee);
         var relayOnly = session.IsGroup
-            ? await RequiresGroupRelayAsync(session.Participants.Select(participant => participant.UserName).ToArray())
+            ? await RequiresGroupRelayAsync(session.Participants
+                .Where(participant => participant.State is CallParticipantState.Invited or
+                    CallParticipantState.Accepted)
+                .Select(participant => participant.UserName).ToArray())
             : await RequiresRelayAsync(session.Caller, session.Callee);
         await _calls.AcceptAsync(callId, user, Context.ConnectionId, relayOnly);
     }
 
     public Task DeclineCall(Guid callId) => _calls.EndAsync(callId, CallUser(), Context.ConnectionId);
+
+    public async Task<CallMediaAccess> GetGroupCallMediaAccess(Guid callId)
+    {
+        var user = CallUser();
+        var session = await _calls.GetSessionAsync(callId, user, Context.ConnectionId);
+        if (!session.IsGroup || session.Transport != CallTransports.Sfu)
+            throw new HubException("This call does not use the group media service.");
+        RequireGroupCallPresence(session.RoomName,
+            session.Participants
+                .Where(participant => participant.State == CallParticipantState.Accepted)
+                .Select(participant => participant.UserName).ToArray());
+        var acceptedUsers = session.Participants
+            .Where(participant => participant.State == CallParticipantState.Accepted)
+            .Select(participant => participant.UserName)
+            .ToArray();
+        if (!session.RelayOnly && await RequiresGroupRelayAsync(acceptedUsers))
+        {
+            await _calls.EndForUserAsync(user, "privacy-changed");
+            throw new HubException(
+                "Call ended because the IP privacy policy changed. Start a new call.");
+        }
+        return await _calls.GetGroupMediaAccessAsync(callId, user, Context.ConnectionId);
+    }
 
     public Task EndCall(Guid callId) => _calls.EndAsync(callId, CallUser(), Context.ConnectionId);
 
@@ -100,9 +129,15 @@ public partial class ChatHub
         if (session.IsGroup)
         {
             RequireGroupCallPresence(session.RoomName,
-                session.Participants.Select(participant => participant.UserName).ToArray());
+                session.Participants
+                    .Where(participant => participant.State is CallParticipantState.Invited or
+                        CallParticipantState.Accepted)
+                    .Select(participant => participant.UserName).ToArray());
             relayRequired = await RequiresGroupRelayAsync(
-                session.Participants.Select(participant => participant.UserName).ToArray());
+                session.Participants
+                    .Where(participant => participant.State is CallParticipantState.Invited or
+                        CallParticipantState.Accepted)
+                    .Select(participant => participant.UserName).ToArray());
         }
         else
         {

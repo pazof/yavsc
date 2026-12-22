@@ -92,6 +92,34 @@ services:
     # volumes:
     #   - /etc/letsencrypt:/etc/letsencrypt:ro
 
+  # ---------- Yavsc.Sfu (SFU audio WebRTC) ----------
+  # Les ports ICE sont ouverts dynamiquement par WebRTC. En production,
+  # placer ce service derrière HTTPS pour WHIP/WHEP et configurer le port
+  # public/relai selon la politique réseau de l'hôte.
+  sfu:
+    profiles: ["calls"]
+    build:
+      context: .
+      dockerfile: Dockerfile.sfu
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ASPNETCORE_URLS: "http://+:5006"
+      Sfu__SharedSecret: "${YAVSC_SFU_SHARED_SECRET}"
+      Sfu__MaxRooms: "128"
+      Sfu__MaxParticipantsPerRoom: "8"
+      Sfu__AllowedOrigins__0: "${YAVSC_PUBLIC_ORIGIN}"
+      Sfu__IcePortStart: "20000"
+      Sfu__IcePortEnd: "20100"
+    ports:
+      - "5006:5006"
+      - "20000-20100:20000-20100/udp"
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --spider http://localhost:5006/readyz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   # ---------- Yavsc.Blogs (backend API headless des blogs) ----------
   # Déployé sur un sous-domaine dédié en production (ex: blogs.yavsc.example).
   # cf. doc/architecture/decoupage-organisation.md.

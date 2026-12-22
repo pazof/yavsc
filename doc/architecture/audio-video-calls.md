@@ -19,7 +19,8 @@ Linux et Browser disposent d'un moteur WebRTC. WebRTC utilise ICE/STUN/TURN et l
 politique serveur. Le mode SRTP direct ne masque pas les adresses IP et exige
 que cette preference soit desactivee pour les deux participants. Le serveur et
 PostIt representent les participants et l'etat des invitations de groupe ;
-les medias multi-pistes SFU ne sont pas encore actives.
+les medias audio multi-pistes SFU sont implementes avec un sidecar .NET
+SIPSorcery et WHIP/WHEP. La video de groupe reste hors perimetre.
 Depuis le chat textuel, selectionner un ou plusieurs membres presents puis
 « Ouvrir l'appel » ou « Ouvrir l'appel audio » prepare les destinataires sans
 demarrer les medias. La page

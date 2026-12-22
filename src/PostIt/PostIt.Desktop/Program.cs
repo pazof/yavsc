@@ -20,6 +20,7 @@ sealed class Program
         {
             Platform.IsScreenCaptureSupported = true;
             Platform.CreateScreenCaptureService = () => new LinuxScreenCaptureService();
+            Platform.CreateGroupWebRtcMedia = () => new LinuxGroupWebRtcMedia();
         }
 
         Platform.CreateBrowser = () => new CustomSchemeBrowser("postit://callback");

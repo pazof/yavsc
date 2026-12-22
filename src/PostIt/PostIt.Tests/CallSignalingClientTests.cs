@@ -73,5 +73,23 @@ public sealed class CallSignalingClientTests
         var endpoint = new CallSignal("rtp-endpoint",
             Endpoint: new("192.168.1.2", 5004, new string('a', 32), new string('b', 28)));
         Assert.Equal(endpoint, JsonSerializer.Deserialize<CallSignal>(JsonSerializer.Serialize(endpoint, options), options));
+        var preferences = new ContactPreferences(true, true, true, true, false, true);
+        Assert.Equal(preferences, JsonSerializer.Deserialize<ContactPreferences>(
+            JsonSerializer.Serialize(preferences, options), options));
+        var access = new CallMediaAccess(
+            "https://sfu.example.test",
+            "https://sfu.example.test/whip/call",
+            "https://sfu.example.test/whep/call",
+            "publish-token",
+            "subscribe-token",
+            DateTimeOffset.Parse("2026-10-26T01:05:00Z"),
+            [new(["turns:turn.example.test:5349"], "expires:nonce", "credential")]);
+        var readAccess = JsonSerializer.Deserialize<CallMediaAccess>(
+            JsonSerializer.Serialize(access, options), options);
+        Assert.NotNull(readAccess);
+        Assert.Equal(access.WhipUrl, readAccess.WhipUrl);
+        Assert.Equal(access.PublishToken, readAccess.PublishToken);
+        Assert.Equal(access.SubscribeToken, readAccess.SubscribeToken);
+        Assert.Equal(access.IceServers[0].Urls, readAccess.IceServers[0].Urls);
     }
 }

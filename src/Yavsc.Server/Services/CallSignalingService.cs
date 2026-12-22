@@ -96,7 +96,7 @@ public sealed class CallSignalingService(
                 var participant = call.Participants.Values.FirstOrDefault(p =>
                     p.AcceptedConnection == connection || (p.AcceptedConnection == null && p.Connections.Contains(connection)));
                 if (participant is null ||
-                    AllowsCallMode(connection, call.Session.DisplayMode, CallTransports.WebRtc))
+                    AllowsCallMode(connection, call.Session.DisplayMode, CallTransports.Sfu))
                     continue;
                 if (participant.AcceptedConnection is null &&
                     participant.State == CallParticipantState.Invited &&
@@ -120,6 +120,8 @@ public sealed class CallSignalingService(
     private bool AllowsCallMode(string connection, CallDisplayMode mode, string transport) => mode switch
     {
         CallDisplayMode.AudioVideo => GetContactPreferences(connection)?.AllowVideoCalls != false,
+        CallDisplayMode.AudioOnly when transport == CallTransports.Sfu => GetContactPreferences(connection) is
+            { AllowAudioCalls: true, SupportsGroupAudio: true },
         CallDisplayMode.AudioOnly when transport == CallTransports.LanSrtp => GetContactPreferences(connection) is
             { AllowAudioCalls: true, SupportsLanAudioOnly: true },
         CallDisplayMode.AudioOnly => GetContactPreferences(connection) is
@@ -199,9 +201,11 @@ public sealed class CallSignalingService(
             throw new HubException("Group calls are not enabled on this server.");
         if (string.IsNullOrWhiteSpace(_options.SfuServiceUrl) ||
             !Uri.TryCreate(_options.SfuServiceUrl, UriKind.Absolute, out var serviceUri) ||
-            serviceUri.Scheme != Uri.UriSchemeHttps)
+            serviceUri.Scheme != Uri.UriSchemeHttps ||
+            _options.SfuSharedSecret is not { Length: >= 32 } ||
+            _options.SfuAccessLifetimeMinutes is <= 0 or > 30)
             throw new HubException("The group media service is unavailable.");
-        if (displayMode is not (CallDisplayMode.AudioVideo or CallDisplayMode.AudioOnly) ||
+        if (displayMode != CallDisplayMode.AudioOnly ||
             invitees.Count < 2 || invitees.ContainsKey(caller) ||
             invitees.Keys.Any(string.IsNullOrWhiteSpace) ||
             invitees.Values.Any(connections => connections.Length == 0) ||
@@ -213,14 +217,14 @@ public sealed class CallSignalingService(
         try
         {
             await ExpireCoreAsync();
-            if (!AllowsCallMode(callerConnection, displayMode, CallTransports.WebRtc))
+            if (!AllowsCallMode(callerConnection, displayMode, CallTransports.Sfu))
                 throw new HubException("This call mode is unavailable on the calling connection.");
             var filtered = invitees
                 .Select(pair => new
                 {
                     User = pair.Key,
                     Connections = pair.Value.Where(connection =>
-                        AllowsCallMode(connection, displayMode, CallTransports.WebRtc)).Distinct().ToArray()
+                        AllowsCallMode(connection, displayMode, CallTransports.Sfu)).Distinct().ToArray()
                 })
                 .ToArray();
             if (filtered.Any(item => item.Connections.Length == 0))
@@ -405,6 +409,39 @@ public sealed class CallSignalingService(
                 !(call.Session.Callee == user && call.CalleeConnections.Contains(connection)))
                 throw new HubException("This device does not participate in the call.");
             return call.Session;
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<CallMediaAccess> GetGroupMediaAccessAsync(
+        Guid id, string user, string connection)
+    {
+        EnsureEnabled();
+        await _gate.WaitAsync();
+        try
+        {
+            await ExpireCoreAsync();
+            if (!_groupCalls.TryGetValue(id, out var call) ||
+                !call.Participants.TryGetValue(user, out var participant) ||
+                participant.State != CallParticipantState.Accepted ||
+                participant.AcceptedConnection != connection)
+                throw new HubException("Only an accepted group participant can obtain media access.");
+            var now = clock.GetUtcNow();
+            var expiresAt = call.Session.ExpiresAt < now.AddMinutes(_options.SfuAccessLifetimeMinutes)
+                ? call.Session.ExpiresAt
+                : now.AddMinutes(_options.SfuAccessLifetimeMinutes);
+            if (expiresAt <= now || _options.SfuServiceUrl is null || _options.SfuSharedSecret is null)
+                throw new HubException("The group media service is unavailable.");
+            var room = id.ToString("N");
+            var baseUrl = _options.SfuServiceUrl.TrimEnd('/');
+            return new CallMediaAccess(
+                baseUrl,
+                baseUrl + "/whip/" + Uri.EscapeDataString(room),
+                baseUrl + "/whep/" + Uri.EscapeDataString(room),
+                CreateSfuToken(room, participant, "publish-audio", now, expiresAt),
+                CreateSfuToken(room, participant, "subscribe-audio", now, expiresAt),
+                expiresAt,
+                CreateIceServers(call.Session));
         }
         finally { _gate.Release(); }
     }
@@ -617,4 +654,31 @@ public sealed class CallSignalingService(
         }
         return result.ToArray();
     }
+
+    private string CreateSfuToken(
+        string room, GroupParticipant participant, string scope,
+        DateTimeOffset now, DateTimeOffset expiresAt)
+    {
+        var header = Base64Url(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+            new { alg = "HS256", typ = "JWT" }));
+        var payload = Base64Url(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            aud = "yavsc-sfu",
+            sub = participant.UserName,
+            device = participant.AcceptedConnection,
+            room,
+            scope,
+            nbf = now.AddSeconds(-30).ToUnixTimeSeconds(),
+            exp = expiresAt.ToUnixTimeSeconds(),
+            jti = Guid.NewGuid().ToString("N")
+        }));
+        var signingInput = $"{header}.{payload}";
+        var signature = HMACSHA256.HashData(
+            Encoding.UTF8.GetBytes(_options.SfuSharedSecret!),
+            Encoding.ASCII.GetBytes(signingInput));
+        return signingInput + "." + Base64Url(signature);
+    }
+
+    private static string Base64Url(byte[] bytes) =>
+        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }

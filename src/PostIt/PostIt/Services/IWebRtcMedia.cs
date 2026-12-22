@@ -16,6 +16,18 @@ public sealed record WebRtcMediaStatus(string ConnectionState, string? LocalCand
     public bool HasRemoteMedia => ConnectionState == "connected" && AudioPackets > 0 && VideoFrames > 0;
 }
 
+public sealed record GroupWebRtcMediaConfiguration(
+    CallMediaAccess Access,
+    string Microphone,
+    int ReceiveSlots = 8);
+
+public sealed record GroupWebRtcMediaStatus(
+    string PublishState,
+    string SubscribeState,
+    string? PublishCandidateType,
+    string? SubscribeCandidateType,
+    long AudioPackets);
+
 public interface IWebRtcMedia : IAsyncDisposable
 {
     Control LocalVideo { get; }
@@ -25,6 +37,15 @@ public interface IWebRtcMedia : IAsyncDisposable
     Task Completion { get; }
     Task StartAsync(WebRtcMediaConfiguration configuration, CancellationToken ct);
     Task HandleSignalAsync(CallSignal signal, CancellationToken ct);
+}
+
+public interface IGroupWebRtcMedia : IAsyncDisposable
+{
+    event Action<GroupWebRtcMediaStatus>? StatusChanged;
+    Task Completion { get; }
+    Task StartAsync(GroupWebRtcMediaConfiguration configuration, CancellationToken ct);
+    Task RefreshSubscriptionAsync(CallMediaAccess access, CancellationToken ct);
+    void SetMuted(bool muted);
 }
 
 public interface IWebRtcCallSignaling : ILanCallSignaling
@@ -38,4 +59,8 @@ public interface IWebRtcCallSignaling : ILanCallSignaling
     Task<CallSession> InviteGroupAudioAsync(
         string room, IReadOnlyList<string> users, CancellationToken ct = default) =>
         Task.FromException<CallSession>(new NotSupportedException("Group calls are unavailable on this client."));
+
+    Task<CallMediaAccess> GetGroupMediaAccessAsync(
+        Guid callId, CancellationToken ct = default) =>
+        Task.FromException<CallMediaAccess>(new NotSupportedException("Group calls are unavailable on this client."));
 }
