@@ -39,7 +39,6 @@
     <PackageReference Include="Swashbuckle.AspNetCore" />
     <PackageReference Include="BouncyCastle.Cryptography" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" />
-    <PackageReference Include="YamlDotNet" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="AutoMapper" />
   </ItemGroup>
