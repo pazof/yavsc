@@ -1,15 +1,16 @@
 DESTDIR=
 DOTNET_FRAMEWORK=net11.0
 SFU_ENABLED ?= false
-SFU_PROJECTS = $(if $(filter true,$(SFU_ENABLED)),Sfu)
-APP_PROJECT_NAMES=Org Blogs Api $(SFU_PROJECTS)
-DEPLOY_APP_DIRS=$(DESTDIR)$(APPDIR)/org $(DESTDIR)$(APPDIR)/blogs $(DESTDIR)$(APPDIR)/api $(if $(filter true,$(SFU_ENABLED)),$(DESTDIR)$(APPDIR)/sfu)
-SLNDIR=..
 APP_INSTALL_ENV=preprod
 APP_INSTALL_PREFIX=preprod-
 CRAFTSMANDIR=/srv/www/craftsman
+SLNDIR=..
 
 include .$(APP_INSTALL_ENV).env
+
+DEPLOY_APP_DIRS=$(DESTDIR)$(APPDIR)/org $(DESTDIR)$(APPDIR)/blogs $(DESTDIR)$(APPDIR)/api $(if $(filter true,$(SFU_ENABLED)),$(DESTDIR)$(APPDIR)/sfu)
+SFU_PROJECTS = $(if $(filter true,$(SFU_ENABLED)),Sfu)
+APP_PROJECT_NAMES=Org Blogs Api $(SFU_PROJECTS)
 
 service_subdir = $(if $(filter Org,$1),org,$(if $(filter Blogs,$1),blogs,$(if $(filter Api,$1),api,$1)))
 
@@ -119,6 +120,8 @@ generate-nginx: $(addprefix $(NGINX_OUT_DIR)/$(APP_INSTALL_PREFIX)yavsc,$(NGINX_
 
 generate-nginx-prod:
 	make generate-nginx APP_INSTALL_ENV=production APP_INSTALL_PREFIX=
+
+
 
 $(NGINX_OUT_DIR):
 	@mkdir -p $@
