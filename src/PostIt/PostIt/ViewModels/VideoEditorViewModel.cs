@@ -29,6 +29,7 @@ public partial class VideoEditorViewModel : ViewModelBase
     private string _status = "";
     private bool _busy;
     private bool _dirty;
+    private int _timelineRevision;
 
     public VideoEditorViewModel(
         UserFilesApiClient client,
@@ -76,6 +77,7 @@ public partial class VideoEditorViewModel : ViewModelBase
     public string Title { get; }
     public long SourceBytes { get; private set; }
     public long SourceDurationMs => _sourceDurationMs;
+    internal int TimelineRevision => _timelineRevision;
     public string? UserFilePath => _userFilePath;
     public ObservableCollection<ReplayMarkItem> Marks { get; } = new();
     public ObservableCollection<ReplayRangeItem> RemovedRanges { get; } = new();
@@ -230,6 +232,7 @@ public partial class VideoEditorViewModel : ViewModelBase
         var index = Marks.TakeWhile(existing => existing.TimeMs < time).Count();
         Marks.Insert(index, mark);
         UpdateRemovedMarks();
+        MarkTimelineChanged();
         IsDirty = true;
         Status = $"Marque ajoutee a {mark.Time}.";
         UpdateCommands();
@@ -250,7 +253,12 @@ public partial class VideoEditorViewModel : ViewModelBase
     {
         mark.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName == nameof(ReplayMarkItem.Title) && Marks.Contains(mark)) IsDirty = true;
+            if (!Marks.Contains(mark)) return;
+            if (args.PropertyName == nameof(ReplayMarkItem.Title)) IsDirty = true;
+            if (args.PropertyName is nameof(ReplayMarkItem.Title)
+                or nameof(ReplayMarkItem.IsRemoved)
+                or nameof(ReplayMarkItem.IsSelected))
+                MarkTimelineChanged();
         };
         return mark;
     }
@@ -261,6 +269,7 @@ public partial class VideoEditorViewModel : ViewModelBase
         if (ReferenceEquals(RangeStart, mark)) RangeStart = null;
         if (ReferenceEquals(RangeEnd, mark)) RangeEnd = null;
         mark.Thumbnail?.Dispose();
+        MarkTimelineChanged();
         IsDirty = true;
         UpdateCommands();
     }
@@ -271,6 +280,7 @@ public partial class VideoEditorViewModel : ViewModelBase
         RangeEnd = null;
         foreach (var mark in Marks) mark.Thumbnail?.Dispose();
         Marks.Clear();
+        MarkTimelineChanged();
         IsDirty = true;
         UpdateCommands();
     }
@@ -396,6 +406,7 @@ public partial class VideoEditorViewModel : ViewModelBase
         IsDirty = false;
         OnPropertyChanged(nameof(DurationSummary));
         UpdateCommands();
+        MarkTimelineChanged();
     }
 
     protected void UpdateSourceMetadata(long sourceBytes, long sourceDurationMs)
@@ -431,6 +442,8 @@ public partial class VideoEditorViewModel : ViewModelBase
         if (!string.IsNullOrWhiteSpace(file?.Name)) return file.Name.Trim();
         return System.IO.Path.GetFileName(relativePath ?? string.Empty);
     }
+
+    private void MarkTimelineChanged() => _timelineRevision = unchecked(_timelineRevision + 1);
 
     /// <summary>Releases the local thumbnails when leaving the editor.</summary>
     public void ReleaseThumbnails()

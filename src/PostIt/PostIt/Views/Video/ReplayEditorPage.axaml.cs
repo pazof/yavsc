@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -21,6 +22,9 @@ public partial class ReplayEditorPage : ContentPage
     private MediaPlayer? _player;
     private MediaInput? _input;
     private VideoEditorViewModel? _vm;
+    private IReplayMarksOverlay? _marksOverlay;
+    private int _marksRevision = -1;
+    private long _marksDurationMs = -1;
     private string? _snapshotDirectory;
     private Task _snapshot = Task.CompletedTask;
     private bool? _isWideLayout;
@@ -38,6 +42,7 @@ public partial class ReplayEditorPage : ContentPage
             {
                 _vm.CurrentTimeMs = time;
                 if (player.Length > 0) _vm.SetMediaDurationMs(player.Length);
+                UpdateMarksOverlay();
             }
         };
     }
@@ -109,10 +114,19 @@ public partial class ReplayEditorPage : ContentPage
             _libVlc = new LibVLC();
             _player = new MediaPlayer(_libVlc);
             using var media = new Media(_libVlc, _input);
-            var controls = new PostIt.Controls.ReplayControls(_player, replay: true);
+            var controls = new PostIt.Controls.ReplayControls(_player, replay: true)
+            {
+                KeepControlsVisible = true
+            };
             controls.PlaybackFailed += () => PlaybackStatus.Text = "Impossible de reprendre la lecture.";
-            var surface = Platform.CreateVideoSurface?.Invoke(_player, true, () => PlaybackStatus.Text = "Impossible de reprendre la lecture.")
+            var surface = Platform.CreateVideoSurface?.Invoke(
+                    _player, true, true,
+                    () => PlaybackStatus.Text = "Impossible de reprendre la lecture.")
                 ?? new LibVLCSharp.Avalonia.VideoView { MediaPlayer = _player, Content = controls };
+            _marksOverlay = surface as IReplayMarksOverlay ?? controls;
+            _marksRevision = -1;
+            _marksDurationMs = -1;
+            UpdateMarksOverlay();
             VideoSurface.Content = surface;
             var player = _player;
             Dispatcher.UIThread.Post(() =>
@@ -140,6 +154,9 @@ public partial class ReplayEditorPage : ContentPage
             _vm.ReleaseThumbnails();
             _vm = null;
         }
+        _marksOverlay = null;
+        _marksRevision = -1;
+        _marksDurationMs = -1;
         if (_input is IEditorMediaInput managedInput)
         {
             managedInput.Failed -= InputFailed;
@@ -170,6 +187,19 @@ public partial class ReplayEditorPage : ContentPage
     }
 
     private void InputFailed(string message) => Dispatcher.UIThread.Post(() => PlaybackStatus.Text = message);
+
+    private void UpdateMarksOverlay()
+    {
+        if (_vm is not { } vm || _marksOverlay is null
+            || (_marksRevision == vm.TimelineRevision && _marksDurationMs == vm.SourceDurationMs))
+            return;
+        _marksRevision = vm.TimelineRevision;
+        _marksDurationMs = vm.SourceDurationMs;
+        _marksOverlay.SetMarks(
+            vm.Marks.Select(mark => new ReplayTimelineMark(
+                mark.TimeMs, mark.Title, mark.IsRemoved, mark.IsSelected)).ToArray(),
+            vm.SourceDurationMs);
+    }
 
     private void Seek(long timeMs)
     {

@@ -82,7 +82,7 @@ public partial class VideoPage : ContentPage
                 : new Media(_libVlc, vm.Source);
             if (_podcastInput is not null)
                 media.AddOption(":demux=ts");
-            var surface = Platform.CreateVideoSurface?.Invoke(_player, replay, PlaybackResumeFailed)
+            var surface = Platform.CreateVideoSurface?.Invoke(_player, replay, false, PlaybackResumeFailed)
                 ?? new LibVLCSharp.Avalonia.VideoView
                 {
                     MediaPlayer = _player,

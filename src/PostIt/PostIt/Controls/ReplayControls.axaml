@@ -7,9 +7,13 @@
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
             <Button x:Name="ToggleButton" Content="Pause" Click="Toggle_Click"
                     AutomationProperties.Name="Lecture ou pause de la vidéo" />
-            <Slider x:Name="PositionSlider" Grid.Column="1" Minimum="0" Maximum="1"
-                    ValueChanged="Position_Changed" VerticalAlignment="Center"
-                    AutomationProperties.Name="Position dans le replay" />
+            <Grid Grid.Column="1">
+                <Slider x:Name="PositionSlider" Minimum="0" Maximum="1"
+                        ValueChanged="Position_Changed" VerticalAlignment="Center"
+                        AutomationProperties.Name="Position dans le replay" />
+                <Canvas x:Name="MarkerOverlay" IsHitTestVisible="False"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+            </Grid>
             <TextBlock x:Name="TimeLabel" Grid.Column="2" Foreground="White"
                        VerticalAlignment="Center" Text="0:00 / 0:00" />
         </Grid>

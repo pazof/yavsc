@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Android;
@@ -16,12 +18,19 @@ using Button = Android.Widget.Button;
 
 namespace PostIt.Android.Services;
 
-internal sealed class AndroidVideoSurface(MediaPlayer player, bool replay, bool showControls = false, Action? playbackFailed = null)
-    : NativeControlHost, IDisposable, IVideoFrameCapture
+internal sealed class AndroidVideoSurface(
+    MediaPlayer player,
+    bool replay,
+    bool showControls = false,
+    bool keepControlsVisible = false,
+    Action? playbackFailed = null)
+    : NativeControlHost, IDisposable, IVideoFrameCapture, IReplayMarksOverlay
 {
     private VideoView? _video;
     private ReplayLayout? _layout;
     private bool _disposed;
+    private IReadOnlyList<ReplayTimelineMark> _marks = Array.Empty<ReplayTimelineMark>();
+    private long _marksDurationMs;
     private bool _playbackSubscribed;
     private IDisposable? _screenAwake;
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -49,7 +58,9 @@ internal sealed class AndroidVideoSurface(MediaPlayer player, bool replay, bool 
         }, Avalonia.Threading.DispatcherPriority.Loaded);
         if ((replay || showControls) && !_disposed)
         {
-            _layout = new ReplayLayout(activity, video, player, replay, playbackFailed);
+            _layout = new ReplayLayout(
+                activity, video, player, replay, keepControlsVisible, playbackFailed);
+            _layout.SetMarks(_marks, _marksDurationMs);
             return new AndroidViewControlHandle(_layout);
         }
         return new AndroidViewControlHandle(video);
@@ -72,6 +83,13 @@ internal sealed class AndroidVideoSurface(MediaPlayer player, bool replay, bool 
         _ready.TrySetCanceled();
         _layout?.Stop();
         if (_video is not null) _video.MediaPlayer = null;
+    }
+
+    public void SetMarks(IReadOnlyList<ReplayTimelineMark> marks, long durationMs)
+    {
+        _marks = marks?.ToArray() ?? Array.Empty<ReplayTimelineMark>();
+        _marksDurationMs = Math.Max(0, durationMs);
+        _layout?.SetMarks(_marks, _marksDurationMs);
     }
 
     /// <summary>Copies the displayed frame with <see cref="PixelCopy"/>, which also reads hardware-decoded video.</summary>
@@ -136,14 +154,22 @@ internal sealed class AndroidVideoSurface(MediaPlayer player, bool replay, bool 
         private readonly Java.Lang.Runnable _preview;
         private readonly LinearLayout _bar;
         private readonly Button _toggle;
-        private readonly SeekBar _seek;
+        private readonly MarkerSeekBar _seek;
         private readonly TextView _time;
         private readonly Action? _playbackFailed;
+        private readonly bool _keepControlsVisible;
         private bool _stopped;
 
-        public ReplayLayout(Context context, VideoView video, MediaPlayer player, bool replay, Action? playbackFailed) : base(context)
+        public ReplayLayout(
+            Context context,
+            VideoView video,
+            MediaPlayer player,
+            bool replay,
+            bool keepControlsVisible,
+            Action? playbackFailed) : base(context)
         {
             _player = player;
+            _keepControlsVisible = keepControlsVisible;
             _playbackFailed = playbackFailed;
             AddView(video, new FrameLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
             _bar = new LinearLayout(context) { Orientation = Orientation.Horizontal };
@@ -151,7 +177,7 @@ internal sealed class AndroidVideoSurface(MediaPlayer player, bool replay, bool 
             _bar.SetPadding(12, 8, 12, 8);
             _bar.SetBackgroundColor(global::Android.Graphics.Color.Argb(210, 20, 20, 20));
             _toggle = new Button(context) { Text = "Pause", ContentDescription = "Lecture ou pause de la vidéo" };
-            _seek = new SeekBar(context) { Max = 10000, ContentDescription = "Position dans le replay" };
+            _seek = new MarkerSeekBar(context) { Max = 10000, ContentDescription = "Position dans le replay" };
             _time = new TextView(context);
             _seek.Visibility = replay ? ViewStates.Visible : ViewStates.Gone;
             _time.Visibility = replay ? ViewStates.Visible : ViewStates.Gone;
@@ -181,7 +207,10 @@ internal sealed class AndroidVideoSurface(MediaPlayer player, bool replay, bool 
             if (_stopped) return;
             var duration = Math.Max(0, _player.Length);
             var position = Math.Max(0, _player.Time);
-            _bar.Visibility = _state.IsVisible(_player.IsPlaying, _bar.HasFocus) ? ViewStates.Visible : ViewStates.Gone;
+            _bar.Visibility = _keepControlsVisible
+                || _state.IsVisible(_player.IsPlaying, _bar.HasFocus)
+                    ? ViewStates.Visible
+                    : ViewStates.Gone;
             _toggle.Text = _player.IsPlaying ? "Pause" : "Lire";
             _seek.Enabled = duration > 0 && _player.IsSeekable;
             if (!_state.IsInteracting)
@@ -193,9 +222,12 @@ internal sealed class AndroidVideoSurface(MediaPlayer player, bool replay, bool 
         private void Toggle(object? sender, EventArgs e)
         {
             if (_player.IsPlaying) _player.Pause();
-            else if (!_player.Play()) _playbackFailed?.Invoke();
+            else if (!ReplayPlayback.PlayOrRestart(_player)) _playbackFailed?.Invoke();
             _state.Show();
         }
+
+        public void SetMarks(IReadOnlyList<ReplayTimelineMark> marks, long durationMs)
+            => _seek.SetMarks(marks, durationMs);
 
         private void BeginSeek(object? sender, SeekBar.StartTrackingTouchEventArgs e)
         {
@@ -244,6 +276,54 @@ internal sealed class AndroidVideoSurface(MediaPlayer player, bool replay, bool 
             _tick.Dispose();
             _preview.Dispose();
             _handler.Dispose();
+        }
+
+        private sealed class MarkerSeekBar : SeekBar
+        {
+            private readonly global::Android.Graphics.Paint _paint =
+                new() { AntiAlias = true };
+            private IReadOnlyList<ReplayTimelineMark> _marks = Array.Empty<ReplayTimelineMark>();
+            private long _durationMs;
+
+            public MarkerSeekBar(Context context) : base(context) { }
+
+            public void SetMarks(IReadOnlyList<ReplayTimelineMark> marks, long durationMs)
+            {
+                _marks = marks ?? Array.Empty<ReplayTimelineMark>();
+                _durationMs = Math.Max(0, durationMs);
+                Invalidate();
+            }
+
+            protected override void OnDraw(global::Android.Graphics.Canvas canvas)
+            {
+                base.OnDraw(canvas);
+                if (_durationMs <= 0 || _marks.Count == 0) return;
+                var usable = Math.Max(0, Width - PaddingLeft - PaddingRight);
+                var density = Resources?.DisplayMetrics?.Density ?? 1f;
+                foreach (var mark in _marks)
+                {
+                    var progress = Math.Clamp(mark.TimeMs / (double)_durationMs, 0, 1);
+                    var x = PaddingLeft + usable * (float)progress;
+                    var halfWidth = (mark.IsSelected ? 2f : 1f) * density;
+                    _paint.Color = mark.IsRemoved
+                        ? global::Android.Graphics.Color.OrangeRed
+                        : mark.IsSelected
+                            ? global::Android.Graphics.Color.Lime
+                            : global::Android.Graphics.Color.White;
+                    canvas.DrawRect(
+                        x - halfWidth,
+                        PaddingTop,
+                        x + halfWidth,
+                        Height - PaddingBottom,
+                        _paint);
+                }
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing) _paint.Dispose();
+                base.Dispose(disposing);
+            }
         }
     }
 }

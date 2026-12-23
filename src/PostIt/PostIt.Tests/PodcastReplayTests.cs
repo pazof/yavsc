@@ -5,6 +5,8 @@ using LibVLCSharp.Shared;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using PostIt.Controls;
 using PostIt.Services;
 using Yavsc.Abstract.Streaming;
 using Yavsc.Api.Client;
@@ -251,6 +253,51 @@ public sealed class PodcastReplayTests(AvaloniaUiFixture ui)
         Assert.True(state.TryTakePreview(out time));
         Assert.Equal(2000, time);
     }
+
+    [Fact]
+    public void Ended_or_final_position_requests_a_replay_restart()
+    {
+        Assert.True(ReplayControlsState.ShouldRestart(10_000, 10_000, false));
+        Assert.True(ReplayControlsState.ShouldRestart(0, 10_000, true));
+        Assert.False(ReplayControlsState.ShouldRestart(9_900, 10_000, false));
+        Assert.False(ReplayControlsState.ShouldRestart(0, 0, false));
+    }
+
+    [Fact]
+    public Task Replay_controls_render_source_marks_on_the_video_timeline()
+        => ui.RunAsync(() =>
+    {
+        var controls = new ReplayControls(replay: true)
+        {
+            Width = 600,
+            Height = 120
+        };
+        controls.SetMarks(
+        [
+            new(1_000, "Ouverture", false, false),
+            new(5_000, null, true, false),
+            new(9_000, "Fin", false, true)
+        ], 10_000);
+        var window = new Window { Width = 600, Height = 180, Content = controls };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            var overlay = controls.FindControl<Canvas>("MarkerOverlay");
+            Assert.NotNull(overlay);
+            Assert.Equal(3, overlay!.Children.Count);
+            var positions = overlay.Children.Select(child => Canvas.GetLeft(child)).ToArray();
+            Assert.True(positions[0] < positions[1]);
+            Assert.True(positions[1] < positions[2]);
+        }
+        finally
+        {
+            window.Close();
+        }
+        return Task.CompletedTask;
+    }, TestContext.Current.CancellationToken);
 
     public static bool HasFfmpeg => (Environment.GetEnvironmentVariable("PATH") ?? "")
         .Split(Path.PathSeparator).Any(dir => File.Exists(Path.Combine(dir, "ffmpeg")));

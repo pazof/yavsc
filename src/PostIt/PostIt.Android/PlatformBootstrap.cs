@@ -25,8 +25,8 @@ internal static class PlatformBootstrap
         Platform.BackgroundChatService = AndroidBackgroundChatService.Instance;
         Platform.ShowSoftKeyboard = MainActivity.ShowSoftKeyboard;
         Platform.TryGetCurrentLocationAsync = AndroidCurrentLocationProvider.TryGetCurrentLocationAsync;
-        Platform.CreateVideoSurface = (player, replay, playbackFailed) =>
-            new AndroidVideoSurface(player, replay, showControls: true, playbackFailed);
+        Platform.CreateVideoSurface = (player, replay, keepControlsVisible, playbackFailed) =>
+            new AndroidVideoSurface(player, replay, showControls: true, keepControlsVisible, playbackFailed);
         if (System.OperatingSystem.IsAndroidVersionAtLeast(26))
         {
             Platform.CreateWebRtcMedia = () => System.OperatingSystem.IsAndroidVersionAtLeast(26)

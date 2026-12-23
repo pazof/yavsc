@@ -25,6 +25,8 @@
 
 ### Fixed
 
+* [PostIt/Video] Render edit marks directly on the replay timeline overlay on Desktop and Android, keep that overlay visible in the editor, and restart a completed replay from zero instead of leaving the Play control unable to replay it.
+
 * [PostIt/Browser] Restore the Podcasts menu and route browser playback to the web catalogue, while keeping unsupported native capture and video editing disabled.
 
 * [Yavsc/Deployment] Source `.production.env` directly inside systemd unit generation so quoted SMTP, API-key and SFU secrets are not interpolated into malformed shell assignments.

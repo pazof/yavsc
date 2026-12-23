@@ -28,6 +28,9 @@ public sealed class ReplayControlsState(TimeProvider? clock = null)
     public bool IsVisible(bool playing, bool focused)
         => !playing || focused || IsInteracting || _clock.GetUtcNow() - _lastInteraction < TimeSpan.FromSeconds(3);
 
+    public static bool ShouldRestart(long positionMs, long durationMs, bool ended)
+        => ended || durationMs > 0 && positionMs >= durationMs - 50;
+
     public static string FormatTime(long milliseconds)
     {
         var time = TimeSpan.FromMilliseconds(Math.Max(0, milliseconds));
