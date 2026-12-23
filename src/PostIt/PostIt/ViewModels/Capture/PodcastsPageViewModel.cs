@@ -879,6 +879,14 @@ public partial class PodcastsPageViewModel : ViewModelBase
             var app = Application.Current as App ?? throw new InvalidOperationException("Application indisponible.");
             var manifestUrl = new Uri(new Uri(_api.Settings.ApiUrl.TrimEnd('/') + "/"), $"podcasts/{podcast.Id}/index.m3u8");
             var catalogueUrl = new Uri(new Uri(_api.Settings.Authentication.Authority.TrimEnd('/') + "/"), "Podcast");
+            if (Platform.IsPodcastPlaybackExternal)
+            {
+                var topLevel = TopLevel.GetTopLevel(app.View)
+                    ?? throw new InvalidOperationException("Fenetre de lecture indisponible.");
+                if (!await topLevel.Launcher.LaunchUriAsync(catalogueUrl))
+                    throw new InvalidOperationException("Impossible d'ouvrir le catalogue des podcasts.");
+                return;
+            }
             await app.PushPageAsync(new VideoPageViewModel(manifestUrl, "application/vnd.apple.mpegurl", catalogueUrl)
             {
                 PodcastClient = _client, Podcast = podcast
@@ -953,7 +961,8 @@ public partial class PodcastsPageViewModel : ViewModelBase
 
     internal static bool CanEditVideo(PodcastResponse? podcast, string? ownerId)
     {
-        if (podcast is null
+        if (!Platform.IsPodcastVideoEditingSupported
+            || podcast is null
             || podcast.OwnerId != ownerId
             || podcast.State is PodcastState.Planned or PodcastState.Live)
             return false;

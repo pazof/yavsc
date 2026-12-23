@@ -14,6 +14,36 @@ namespace PostIt.Tests;
 public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
 {
     [Fact]
+    public void Browser_exposes_podcasts_without_enabling_native_video_editing()
+    {
+        var supported = Platform.IsPodcastSupported;
+        var externalPlayback = Platform.IsPodcastPlaybackExternal;
+        var editing = Platform.IsPodcastVideoEditingSupported;
+        try
+        {
+            Platform.IsPodcastSupported = true;
+            Platform.IsPodcastPlaybackExternal = true;
+            Platform.IsPodcastVideoEditingSupported = false;
+            var podcast = new PodcastResponse(
+                Guid.NewGuid(), "Replay", "alice", "Alice",
+                DateTimeOffset.UtcNow, DateTimeOffset.UtcNow,
+                PodcastState.Completed, 1, 128, 4)
+            {
+                Replay = new(PodcastReplayState.Ready, 4096)
+            };
+
+            Assert.True(new HomePageViewModel().SupportsPodcasts);
+            Assert.False(PodcastsPageViewModel.CanEditVideo(podcast, "alice"));
+        }
+        finally
+        {
+            Platform.IsPodcastSupported = supported;
+            Platform.IsPodcastPlaybackExternal = externalPlayback;
+            Platform.IsPodcastVideoEditingSupported = editing;
+        }
+    }
+
+    [Fact]
     public void Any_owned_ended_podcast_with_media_can_open_or_initialize_video_editing()
     {
         var now = DateTimeOffset.UtcNow;

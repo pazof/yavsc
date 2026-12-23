@@ -82,6 +82,8 @@ public static class Platform
         _ => Task.FromResult(CurrentLocationResult.Unavailable());
 
     public static bool IsPodcastSupported { get; set; } = false;
+    public static bool IsPodcastPlaybackExternal { get; set; }
+    public static bool IsPodcastVideoEditingSupported { get; set; } = true;
     public static bool IsScreenCaptureSupported { get; set; } = false;
     public static Func<IScreenCaptureService>? CreateScreenCaptureService { get; set; }
 }

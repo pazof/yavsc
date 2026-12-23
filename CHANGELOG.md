@@ -25,6 +25,8 @@
 
 ### Fixed
 
+* [PostIt/Browser] Restore the Podcasts menu and route browser playback to the web catalogue, while keeping unsupported native capture and video editing disabled.
+
 * [Yavsc/Deployment] Source `.production.env` directly inside systemd unit generation so quoted SMTP, API-key and SFU secrets are not interpolated into malformed shell assignments.
 
 * [Yavsc/Deployment] Make `contrib/Makefile` production-only, remove the preproduction service/domain prefixes, and validate/export the SFU secret without shell interpolation so generated systemd units support quoted and metacharacter-containing secrets. Distinguish a missing `SFU_SHARED_SECRET` from one shorter than 32 characters.

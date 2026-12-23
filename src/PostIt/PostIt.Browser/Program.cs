@@ -12,7 +12,9 @@ internal sealed partial class Program
         await JSHost.ImportAsync("PostIt.Browser.Auth", "../auth.js");
         await JSHost.ImportAsync("PostIt.Browser.WebRtc", "../webrtc.js");
 
-        Platform.IsPodcastSupported = false;
+        Platform.IsPodcastSupported = true;
+        Platform.IsPodcastPlaybackExternal = true;
+        Platform.IsPodcastVideoEditingSupported = false;
         Platform.CreateBrowser = () => new BrowserOidcBrowser();
         Platform.CreateTokenStore = () => new BrowserTokenStore();
         Platform.PrepareBrowser = BrowserAuthenticationInterop.OpenLoginPopup;
