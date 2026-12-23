@@ -77,10 +77,10 @@ Group invitations require `EnableGroupCalls` and an HTTPS-accessible
 `SfuServiceUrl`. The SFU is intentionally deployed as a separate service beside
 the API; Yavsc remains responsible for authentication, room membership,
 participant consent, privacy policy and call lifetime. The current client
-foundation supports group invitations, WHIP audio publication and WHEP audio
-subscription on Browser, Android and Desktop Linux. Group video remains
-disabled. Keep `EnableGroupCalls` disabled until the SFU service and capacity
-test for the deployment are complete.
+foundation supports group invitations plus WHIP/WHEP audio and VP8 video on
+Browser, Android and Desktop Linux. Linux Desktop uses `ffmpeg` with V4L2 and
+requires `libvpx` support. Keep `EnableGroupCalls` disabled until the SFU
+service and capacity test for the deployment are complete.
 
 Generate one shared secret and inject the same value into Yavsc.Api and
 Yavsc.Sfu:

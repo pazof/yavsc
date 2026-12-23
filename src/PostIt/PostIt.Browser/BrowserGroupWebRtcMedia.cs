@@ -1,8 +1,14 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices.JavaScript;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using PostIt.Services;
 using Yavsc.Abstract.Chat.Calls;
 
@@ -14,7 +20,14 @@ internal sealed class BrowserGroupWebRtcMedia : IGroupWebRtcMedia
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task? _poll;
     private bool _disposed;
+    private readonly Image _localVideo = new();
+    private readonly List<GroupWebRtcRemoteVideo> _remoteVideos =
+        Enumerable.Range(0, 8)
+            .Select(slot => new GroupWebRtcRemoteVideo(slot, new Image()))
+            .ToList();
 
+    public Control? LocalVideo => _localVideo;
+    public IReadOnlyList<GroupWebRtcRemoteVideo> RemoteVideos => _remoteVideos;
     public event Action<GroupWebRtcMediaStatus>? StatusChanged;
     public Task Completion => _completion.Task;
 
@@ -63,6 +76,9 @@ internal sealed class BrowserGroupWebRtcMedia : IGroupWebRtcMedia
                     ?? throw new InvalidOperationException("Missing group WebRTC status.");
                 StatusChanged?.Invoke(status);
                 break;
+            case "frame":
+                DisplayFrame(root);
+                break;
             case "closed":
                 _completion.TrySetResult();
                 break;
@@ -71,6 +87,24 @@ internal sealed class BrowserGroupWebRtcMedia : IGroupWebRtcMedia
             default:
                 throw new InvalidOperationException("Unknown group WebRTC message.");
         }
+    }
+
+    private void DisplayFrame(JsonElement frame)
+    {
+        var bytes = Convert.FromBase64String(frame.GetProperty("data").GetString()
+            ?? throw new InvalidOperationException("Missing group video frame."));
+        var slot = frame.GetProperty("slot").GetInt32();
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed || slot < -1 || slot >= _remoteVideos.Count) return;
+            using var stream = new MemoryStream(bytes, writable: false);
+            var bitmap = new Bitmap(stream);
+            var image = slot == -1
+                ? _localVideo
+                : (Image)_remoteVideos[slot].View;
+            if (image.Source is Bitmap previous) previous.Dispose();
+            image.Source = bitmap;
+        });
     }
 
     public async ValueTask DisposeAsync()
@@ -86,6 +120,10 @@ internal sealed class BrowserGroupWebRtcMedia : IGroupWebRtcMedia
             _lifetime.Cancel();
             if (_poll is not null) await _poll;
             _lifetime.Dispose();
+            _localVideo.Source = null;
+            foreach (var video in _remoteVideos)
+                if (video.View is Image { Source: Bitmap bitmap })
+                    bitmap.Dispose();
             _completion.TrySetResult();
         }
     }

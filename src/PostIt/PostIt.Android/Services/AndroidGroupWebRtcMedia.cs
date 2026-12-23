@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Net.Http;
@@ -9,6 +10,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Android.Content;
 using Android.Runtime;
+using Avalonia.Android;
+using Avalonia.Controls;
+using Avalonia.Platform;
 using PostIt.Services;
 using Yavsc.Abstract.Chat.Calls;
 
@@ -23,6 +27,8 @@ internal sealed class AndroidGroupWebRtcMedia : IGroupWebRtcMedia
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly Peer _peer = new(MainActivity.Current
         ?? throw new InvalidOperationException("Activité Android indisponible."));
+    private readonly Surface _localVideo;
+    private readonly GroupWebRtcRemoteVideo[] _remoteVideos;
     private readonly CancellationTokenSource _lifetime = new();
     private TaskCompletionSource _ready =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -37,6 +43,17 @@ internal sealed class AndroidGroupWebRtcMedia : IGroupWebRtcMedia
 
     public event Action<GroupWebRtcMediaStatus>? StatusChanged;
     public Task Completion => _closed.Task;
+    public Control LocalVideo => _localVideo;
+    public IReadOnlyList<GroupWebRtcRemoteVideo> RemoteVideos => _remoteVideos;
+
+    public AndroidGroupWebRtcMedia()
+    {
+        _localVideo = new Surface(_peer.GetView("localView"));
+        _remoteVideos = Enumerable.Range(0, 8)
+            .Select(slot => new GroupWebRtcRemoteVideo(
+                slot, new Surface(_peer.GetRemoteView(slot))))
+            .ToArray();
+    }
 
     public async Task StartAsync(
         GroupWebRtcMediaConfiguration configuration, CancellationToken ct)
@@ -44,7 +61,7 @@ internal sealed class AndroidGroupWebRtcMedia : IGroupWebRtcMedia
         var activity = MainActivity.Current
             ?? throw new InvalidOperationException("Activité Android indisponible.");
         await PodcastPermissions.EnsureAsync(activity, microphone: true, ct,
-            notifications: false, camera: false);
+            notifications: false, camera: configuration.VideoEnabled);
         if (!MainActivity.IsForeground)
             throw new InvalidOperationException("Revenez dans PostIt pour demarrer l'appel de groupe.");
         _access = configuration.Access;
@@ -57,7 +74,9 @@ internal sealed class AndroidGroupWebRtcMedia : IGroupWebRtcMedia
             configuration = new
             {
                 configuration.Access.IceServers,
-                relayOnly
+                relayOnly,
+                configuration.Camera,
+                configuration.VideoEnabled
             }
         }, JsonOptions));
         await _ready.Task.WaitAsync(ct);
@@ -221,6 +240,20 @@ internal sealed class AndroidGroupWebRtcMedia : IGroupWebRtcMedia
 
         public string? Poll() => _poll.Invoke(_instance)?.ToString();
 
+        public global::Android.Views.View GetRemoteView(int index)
+        {
+            using var method = _type.GetMethod(
+                "remoteView", Java.Lang.Integer.Type!);
+            return method!.Invoke(_instance, new Java.Lang.Integer(index))!
+                .JavaCast<global::Android.Views.View>()!;
+        }
+
+        public global::Android.Views.View GetView(string method)
+        {
+            using var getter = _type.GetMethod(method);
+            return getter!.Invoke(_instance)!.JavaCast<global::Android.Views.View>()!;
+        }
+
         public void Dispose()
         {
             _command.Dispose();
@@ -228,5 +261,11 @@ internal sealed class AndroidGroupWebRtcMedia : IGroupWebRtcMedia
             _instance.Dispose();
             _type.Dispose();
         }
+    }
+
+    private sealed class Surface(global::Android.Views.View view) : NativeControlHost
+    {
+        protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent) =>
+            new AndroidViewControlHandle(view);
     }
 }

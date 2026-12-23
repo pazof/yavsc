@@ -19,8 +19,10 @@ Linux et Browser disposent d'un moteur WebRTC. WebRTC utilise ICE/STUN/TURN et l
 politique serveur. Le mode SRTP direct ne masque pas les adresses IP et exige
 que cette preference soit desactivee pour les deux participants. Le serveur et
 PostIt representent les participants et l'etat des invitations de groupe ;
-les medias audio multi-pistes SFU sont implementes avec un sidecar .NET
-SIPSorcery et WHIP/WHEP. La video de groupe reste hors perimetre.
+les medias audio multi-pistes et la video VP8 de groupe sont implementes avec
+un sidecar .NET SIPSorcery et WHIP/WHEP. Les pistes sont associees a un slot de
+participant stable; Browser et Android capturent nativement, tandis que le
+client Linux utilise un pont C# vers FFmpeg/V4L2 pour VP8.
 Depuis le chat textuel, selectionner un ou plusieurs membres presents puis
 « Ouvrir l'appel » ou « Ouvrir l'appel audio » prepare les destinataires sans
 demarrer les medias. La page

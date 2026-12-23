@@ -55,7 +55,7 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial bool Preparing { get; set; }
     [ObservableProperty] public partial Control? LocalVideo { get; set; }
     [ObservableProperty] public partial Control? RemoteVideo { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsAudioCall))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsAudioCall), nameof(IsGroupVideoCall))]
     public partial bool AudioOnly { get; set; }
     [ObservableProperty] public partial Bitmap? RemoteAvatar { get; set; }
     [ObservableProperty] public partial string AvatarStatus { get; set; } = "";
@@ -63,7 +63,9 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
     public bool CanConfigure => !Busy || Incoming;
     public bool IsGroupCall => _call?.IsGroup == true;
     public bool IsGroupSelection => Targets.Length > 1 || IsGroupCall;
-    public bool CanInviteVideo => !Busy && !IsGroupSelection;
+    public bool IsGroupVideoCall => IsGroupCall && !AudioOnly;
+    public bool CanInviteVideo => !Busy;
+    public ObservableCollection<GroupCallVideoTile> GroupVideos { get; } = [];
     public ObservableCollection<CallParticipant> Participants { get; } = [];
     [ObservableProperty] public partial CallMediaAccess? GroupMediaAccess { get; set; }
     public bool GroupMuted
@@ -170,9 +172,6 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
             .Select(target => target.Trim()).Distinct(StringComparer.Ordinal).ToArray();
         if (targets.Length == 0 || string.IsNullOrWhiteSpace(Room))
             throw new InvalidOperationException("Selectionnez une salle jointe et un autre utilisateur.");
-        if (targets.Length >= 2 && !audioOnly)
-            throw new InvalidOperationException(
-                "La video de groupe n'est pas encore disponible ; lancez un appel audio.");
         SelectDevices(audioOnly);
         _callLifetime = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _caller = true;
@@ -364,13 +363,31 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
                 throw new InvalidOperationException(
                     "Masquage IP : une connexion SFU n'est pas confirmee comme relayee.");
             Status = status.SubscribeState == "connected" && status.PublishState == "connected"
-                ? $"Audio de groupe etabli ; {Participants.Count(participant =>
+                ? $"{(AudioOnly ? "Audio" : "Audio-video")} de groupe etabli ; {Participants.Count(participant =>
                     participant.State == CallParticipantState.Accepted)} participant(s)."
                 : "Connexion audio au service SFU...";
             return Task.CompletedTask;
         });
-        await media.StartAsync(new(access, _microphone ?? "", 8), _callLifetime.Token);
+        await media.StartAsync(
+            new(access, _camera ?? "", _microphone ?? "", !AudioOnly, 8),
+            _callLifetime.Token);
+        LocalVideo = media.LocalVideo;
+        RefreshGroupVideos(call, media);
         _ = MonitorGroupAsync(call.Id, media, _callLifetime.Token);
+    }
+
+    private void RefreshGroupVideos(CallSession session, IGroupWebRtcMedia media)
+    {
+        GroupVideos.Clear();
+        foreach (var video in media.RemoteVideos)
+        {
+            var participant = session.Participants.FirstOrDefault(item => item.Slot == video.Slot);
+            if (participant is null ||
+                video.Slot == GroupMediaAccess?.Slot ||
+                participant.State is CallParticipantState.Declined or CallParticipantState.Left)
+                continue;
+            GroupVideos.Add(new(video.Slot, participant.UserName, video.View));
+        }
     }
 
     private void UpdateParticipants(CallSession session)
@@ -378,8 +395,11 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
         Participants.Clear();
         foreach (var participant in session.Participants)
             Participants.Add(participant);
+        if (_groupMedia is not null)
+            RefreshGroupVideos(session, _groupMedia);
         OnPropertyChanged(nameof(IsGroupCall));
         OnPropertyChanged(nameof(IsGroupSelection));
+        OnPropertyChanged(nameof(IsGroupVideoCall));
         OnPropertyChanged(nameof(CanInviteVideo));
     }
 
@@ -541,9 +561,11 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
             RemoteAvatar = null;
             AvatarStatus = "";
             GroupMediaAccess = null;
+            GroupVideos.Clear();
             _groupMuted = false;
             OnPropertyChanged(nameof(GroupMuted));
             AudioOnly = false;
+            OnPropertyChanged(nameof(IsGroupVideoCall));
             _sendSignal = null;
             _receiveStatus = null;
             _callLifetime?.Dispose();
@@ -554,6 +576,7 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 await _signaling.EndAsync(call.Id, timeout.Token);
             }
+
         }
     }
 
@@ -580,3 +603,5 @@ public partial class WebRtcCallViewModel : ObservableObject, IAsyncDisposable
         finally { _events.Release(); }
     }
 }
+
+public sealed record GroupCallVideoTile(int Slot, string Participant, Control View);

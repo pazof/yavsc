@@ -20,14 +20,19 @@ function candidateSignal(candidate) {
     };
 }
 
-function snapshot(video, target) {
+function snapshot(video, target, slot = undefined) {
     if (!video?.videoWidth || !video?.videoHeight) return;
     const canvas = document.createElement("canvas");
     canvas.width = video.videoWidth > 640 ? 640 : video.videoWidth;
     canvas.height = Math.round(video.videoHeight * canvas.width / video.videoWidth);
     const context = canvas.getContext("2d");
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    enqueue({ type: "frame", target, data: canvas.toDataURL("image/jpeg", 0.65).split(",")[1] });
+    const frame = { type: "frame", target, data: canvas.toDataURL("image/jpeg", 0.65).split(",")[1] };
+    if (slot === undefined) enqueue(frame);
+    else {
+        frame.slot = slot;
+        enqueueGroup(frame);
+    }
 }
 
 function mediaElement(stream) {
@@ -230,18 +235,21 @@ async function postSdp(url, token, connection) {
 }
 
 async function connectionStatus(connection) {
-    if (!connection) return { state: "closed", candidate: null };
+    if (!connection) return { state: "closed", candidate: null, videoPackets: 0 };
     const stats = await connection.getStats();
     let candidate = null;
     let audioPackets = 0;
+    let videoPackets = 0;
     stats.forEach(value => {
         if (value.type === "inbound-rtp" && value.kind === "audio")
             audioPackets += value.packetsReceived ?? 0;
+        if (value.type === "inbound-rtp" && value.kind === "video")
+            videoPackets += value.packetsReceived ?? 0;
         if (value.type === "candidate-pair" && value.state === "succeeded" && value.nominated) {
             candidate = stats.get(value.localCandidateId)?.candidateType ?? null;
         }
     });
-    return { state: connection.connectionState, candidate, audioPackets };
+    return { state: connection.connectionState, candidate, audioPackets, videoPackets };
 }
 
 async function reportGroupStatus() {
@@ -255,9 +263,14 @@ async function reportGroupStatus() {
             subscribeState: subscribe.state,
             publishCandidateType: publish.candidate,
             subscribeCandidateType: subscribe.candidate,
-            audioPackets: subscribe.audioPackets
+            audioPackets: subscribe.audioPackets,
+            videoPackets: subscribe.videoPackets
         }
     });
+    if (group.videoEnabled) {
+        snapshot(group.localVideoElement, "local", -1);
+        group.videoElements.forEach((video, slot) => snapshot(video, "group-remote", slot));
+    }
 }
 
 async function openGroupSubscription(access) {
@@ -270,18 +283,35 @@ async function openGroupSubscription(access) {
             }).catch(() => {});
         group.audioElements.forEach(element => element.remove());
         group.audioElements = [];
+        group.videoElements.forEach(element => element.remove());
+        group.videoElements = [];
     }
     const connection = new RTCPeerConnection(rtcOptions(access));
     for (let slot = 0; slot < (group.receiveSlots ?? 8); slot++)
         connection.addTransceiver("audio", { direction: "recvonly" });
+    const videoReceivers = group.videoEnabled
+        ? Array.from({ length: group.receiveSlots ?? 8 },
+            () => connection.addTransceiver("video", { direction: "recvonly" }))
+        : [];
     connection.ontrack = event => {
-        const audio = document.createElement("audio");
-        audio.autoplay = true;
-        audio.srcObject = new MediaStream([event.track]);
-        audio.muted = group.muted;
-        group.audioElements.push(audio);
-        document.body.appendChild(audio);
-        void audio.play().catch(groupError);
+        if (event.track.kind === "audio") {
+            const audio = document.createElement("audio");
+            audio.autoplay = true;
+            audio.srcObject = new MediaStream([event.track]);
+            audio.muted = group.muted;
+            group.audioElements.push(audio);
+            document.body.appendChild(audio);
+            void audio.play().catch(groupError);
+            return;
+        }
+        const slot = videoReceivers.indexOf(event.transceiver);
+        if (slot < 0) return;
+        const video = mediaElement(new MediaStream([event.track]));
+        video.muted = true;
+        video.style.display = "none";
+        group.videoElements[slot] = video;
+        document.body.appendChild(video);
+        void video.play().catch(groupError);
     };
     connection.onconnectionstatechange = () => void reportGroupStatus().catch(groupError);
     group.subscribe = connection;
@@ -302,7 +332,14 @@ export async function startGroup(configurationJson) {
                 ? { exact: configuration.microphone }
                 : undefined
         },
-        video: false
+        video: configuration.videoEnabled ? {
+            width: { ideal: 640 },
+            height: { ideal: 360 },
+            frameRate: { ideal: 15, max: 24 },
+            deviceId: configuration.camera && configuration.camera !== "default"
+                ? { exact: configuration.camera }
+                : undefined
+        } : false
     });
     group = {
         localStream,
@@ -314,9 +351,19 @@ export async function startGroup(configurationJson) {
         subscribeToken: access.subscribeToken,
         receiveSlots: configuration.receiveSlots,
         audioElements: [],
+        videoElements: [],
+        localVideoElement: configuration.videoEnabled
+            ? mediaElement(localStream)
+            : undefined,
+        videoEnabled: configuration.videoEnabled,
         muted: false,
         lastReport: 0
     };
+    if (group.localVideoElement) {
+        group.localVideoElement.style.display = "none";
+        document.body.appendChild(group.localVideoElement);
+        void group.localVideoElement.play().catch(groupError);
+    }
     const publish = new RTCPeerConnection(rtcOptions(access));
     for (const track of localStream.getTracks()) publish.addTrack(track, localStream);
     publish.onconnectionstatechange = () => void reportGroupStatus().catch(groupError);
@@ -353,6 +400,8 @@ export async function disposeGroup() {
     closing.publish?.close();
     closing.subscribe?.close();
     closing.audioElements.forEach(element => element.remove());
+    closing.videoElements.forEach(element => element.remove());
+    closing.localVideoElement?.remove();
     if (closing.publishResource)
         await fetch(closing.publishResource, {
             method: "DELETE",

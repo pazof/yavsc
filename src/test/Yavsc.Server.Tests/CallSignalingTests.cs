@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -22,6 +23,13 @@ public sealed class CallSignalingTests
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.Parse("2026-10-26T00:00:00Z");
         public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private static JsonElement DecodePayload(string token)
+    {
+        var payload = token.Split('.')[1].Replace('-', '+').Replace('_', '/');
+        payload += (payload.Length % 4) switch { 2 => "==", 3 => "=", _ => "" };
+        return JsonDocument.Parse(Convert.FromBase64String(payload)).RootElement.Clone();
     }
 
     private sealed class Fixture : IDisposable
@@ -221,6 +229,35 @@ public sealed class CallSignalingTests
         var dismissed = Assert.Single(f.Hub.Messages, message =>
             message.Method == CallHubMethods.Ended && message.Targets.Contains("bob-2"));
         Assert.Equal("answered-elsewhere", Assert.IsType<CallEnded>(dismissed.Arguments[0]).Reason);
+    }
+
+    [Fact]
+    public async Task Group_video_requires_video_capable_devices_and_preserves_video_access()
+    {
+        using var f = new Fixture();
+        await f.Service.SetContactPreferencesAsync(
+            "alice-device", new(true, true, true, true, false, true, true));
+        await f.Service.SetContactPreferencesAsync(
+            "bob-1", new(true, true, true, true, false, true, true));
+        await f.Service.SetContactPreferencesAsync(
+            "carol-1", new(true, true, true, true, false, true, false));
+        var invitees = new Dictionary<string, string[]>
+        {
+            ["bob"] = ["bob-1"],
+            ["carol"] = ["carol-1"]
+        };
+        await Assert.ThrowsAsync<HubException>(() =>
+            f.Service.InviteGroupAsync("General", "alice", "alice-device",
+                invitees, false, CallDisplayMode.AudioVideo));
+        await f.Service.SetContactPreferencesAsync(
+            "carol-1", new(true, true, true, true, false, true, true));
+        var call = await f.Service.InviteGroupAsync("General", "alice", "alice-device",
+            invitees, false, CallDisplayMode.AudioVideo);
+        var access = await f.Service.GetGroupMediaAccessAsync(
+            call.Id, "alice", "alice-device");
+        Assert.Contains("publish-audio", DecodePayload(access.PublishToken).GetProperty("scope").GetString());
+        Assert.True(DecodePayload(access.PublishToken).GetProperty("video").GetBoolean());
+        Assert.Equal(0, DecodePayload(access.PublishToken).GetProperty("slot").GetInt32());
     }
 
     [Fact]

@@ -92,6 +92,32 @@ public sealed class WebRtcCallViewModelTests(AvaloniaUiFixture ui)
         Assert.True(media.Disposed);
     }, TestContext.Current.CancellationToken);
 
+    [Fact]
+    public Task Group_video_selects_camera_and_exposes_remote_video_tiles()
+        => ui.RunAsync(async () =>
+    {
+        var signaling = new Signaling(false);
+        var media = new GroupMedia();
+        await using var vm = new WebRtcCallViewModel(
+            signaling, () => new Media(), () => media)
+        {
+            Camera = new("Camera", "/dev/video0"),
+            Microphone = new("Mic", "default"),
+            Target = "bob",
+            Targets = ["bob", "carol"],
+            Room = "General",
+            AllowAddressDisclosure = true
+        };
+        Assert.True(vm.CanInviteVideo);
+        await vm.InviteCommand.ExecuteAsync(null);
+        await WaitAsync(() => media.Configuration is not null);
+        Assert.True(media.Configuration!.VideoEnabled);
+        Assert.Equal("/dev/video0", media.Configuration.Camera);
+        Assert.NotNull(vm.LocalVideo);
+        Assert.NotEmpty(vm.GroupVideos);
+        await vm.HangupAsync();
+    }, TestContext.Current.CancellationToken);
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -466,9 +492,10 @@ public sealed class WebRtcCallViewModelTests(AvaloniaUiFixture ui)
             {
                 Participants =
                 [
-                    new("alice", CallParticipantRole.Host, CallParticipantState.Accepted),
-                    .. users.Select(user =>
-                        new CallParticipant(user, CallParticipantRole.Invitee, CallParticipantState.Invited))
+                    new("alice", CallParticipantRole.Host, CallParticipantState.Accepted, 0),
+                    .. users.Select((user, index) =>
+                        new CallParticipant(
+                            user, CallParticipantRole.Invitee, CallParticipantState.Invited, index + 1))
                 ]
             };
     }
@@ -479,6 +506,9 @@ public sealed class WebRtcCallViewModelTests(AvaloniaUiFixture ui)
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         public event Action<GroupWebRtcMediaStatus>? StatusChanged;
         public Task Completion => _completion.Task;
+        public Control? LocalVideo { get; } = new Border();
+        public IReadOnlyList<GroupWebRtcRemoteVideo> RemoteVideos { get; } =
+            [new(1, new Border())];
         public GroupWebRtcMediaConfiguration? Configuration { get; private set; }
         public List<CallMediaAccess> Refreshes { get; } = [];
         public bool Disposed { get; private set; }

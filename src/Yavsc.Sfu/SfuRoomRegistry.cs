@@ -119,11 +119,15 @@ internal sealed class SfuRoom(
         pc.addTrack(new MediaStreamTrack(
             new AudioFormat(AudioCodecsEnum.OPUS, 111, 48000, 2,
                 "minptime=10;useinbandfec=1"), MediaStreamStatusEnum.RecvOnly));
+        if (participant.Video)
+            pc.addTrack(new MediaStreamTrack(
+                new VideoFormat(VideoCodecsEnum.VP8, 96), MediaStreamStatusEnum.RecvOnly));
         var resourceId = Guid.NewGuid().ToString("N");
         var session = new PublisherSession(resourceId, participant, pc);
         lock (_gate)
         {
-            if (_publishers.ContainsKey(participant.UserName))
+            if (_publishers.ContainsKey(participant.UserName) ||
+                _publishers.Values.Any(existing => existing.Slot == participant.Slot))
             {
                 pc.close();
                 throw new SfuConflictException();
@@ -133,14 +137,16 @@ internal sealed class SfuRoom(
                 pc.close();
                 throw new SfuLimitException();
             }
-            session.Slot = FindSlot();
+            session.Slot = participant.Slot;
             _publishers.Add(participant.UserName, session);
             _lastActivity = DateTimeOffset.UtcNow;
         }
         pc.OnRtpPacketReceived += (_, media, packet) =>
         {
             if (media == SDPMediaTypesEnum.audio)
-                Forward(session.Slot, participant.UserName, packet);
+                ForwardAudio(session.Slot, participant.UserName, packet);
+            else if (media == SDPMediaTypesEnum.video)
+                ForwardVideo(session.Slot, participant.UserName, packet);
         };
         pc.onconnectionstatechange += state =>
         {
@@ -167,6 +173,10 @@ internal sealed class SfuRoom(
             pc.addTrack(new MediaStreamTrack(
                 new AudioFormat(AudioCodecsEnum.OPUS, 111, 48000, 2,
                     "minptime=10;useinbandfec=1"), MediaStreamStatusEnum.SendOnly));
+        if (participant.Video)
+            for (var slot = 0; slot < maxParticipants; slot++)
+                pc.addTrack(new MediaStreamTrack(
+                    new VideoFormat(VideoCodecsEnum.VP8, 96), MediaStreamStatusEnum.SendOnly));
         var resourceId = Guid.NewGuid().ToString("N");
         var session = new SubscriberSession(resourceId, participant, pc);
         lock (_gate)
@@ -236,15 +246,7 @@ internal sealed class SfuRoom(
     private RTCPeerConnection CreatePeerConnection() =>
         new(configuration, portRange: portRange);
 
-    private int FindSlot()
-    {
-        var used = _publishers.Values.Select(publisher => publisher.Slot).ToHashSet();
-        for (var slot = 0; slot < maxParticipants; slot++)
-            if (!used.Contains(slot)) return slot;
-        throw new SfuLimitException();
-    }
-
-    private void Forward(int sourceSlot, string sourceUser, RTPPacket packet)
+    private void ForwardAudio(int sourceSlot, string sourceUser, RTPPacket packet)
     {
         SubscriberSession[] subscribers;
         lock (_gate)
@@ -270,6 +272,35 @@ internal sealed class SfuRoom(
             catch (InvalidOperationException)
             {
                 // The DTLS/SRTP peer is still connecting or has already closed.
+            }
+        }
+    }
+
+    private void ForwardVideo(int sourceSlot, string sourceUser, RTPPacket packet)
+    {
+        SubscriberSession[] subscribers;
+        lock (_gate)
+        {
+            subscribers = _subscribers.Values.Where(item => item.Participant.Video).ToArray();
+            _lastActivity = DateTimeOffset.UtcNow;
+        }
+        foreach (var subscriber in subscribers)
+        {
+            if (subscriber.Participant.UserName == sourceUser ||
+                sourceSlot >= subscriber.Peer.VideoStreamList.Count)
+                continue;
+            var stream = subscriber.Peer.VideoStreamList[sourceSlot];
+            var format = stream.LocalTrack?.Capabilities.FirstOrDefault(
+                capability => capability.Rtpmap.StartsWith("VP8/", StringComparison.OrdinalIgnoreCase));
+            if (format is not { } negotiatedFormat)
+                continue;
+            try
+            {
+                stream.SendRtpRaw(packet.Payload, packet.Header.Timestamp,
+                    packet.Header.MarkerBit, negotiatedFormat.ID);
+            }
+            catch (InvalidOperationException)
+            {
             }
         }
     }

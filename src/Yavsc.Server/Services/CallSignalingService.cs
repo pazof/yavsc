@@ -34,10 +34,12 @@ public sealed class CallSignalingService(
 
     private sealed class GroupParticipant
     {
-        public GroupParticipant(string userName, CallParticipantRole role, string[] connections)
+        public GroupParticipant(
+            string userName, CallParticipantRole role, string[] connections, int slot)
         {
             UserName = userName;
             Role = role;
+            Slot = slot;
             Connections = [.. connections];
             AcceptedConnection = role == CallParticipantRole.Host ? connections.Single() : null;
             State = role == CallParticipantRole.Host
@@ -47,10 +49,11 @@ public sealed class CallSignalingService(
 
         public string UserName { get; }
         public CallParticipantRole Role { get; }
+        public int Slot { get; }
         public HashSet<string> Connections { get; }
         public string? AcceptedConnection { get; set; }
         public CallParticipantState State { get; set; }
-        public CallParticipant Contract => new(UserName, Role, State);
+        public CallParticipant Contract => new(UserName, Role, State, Slot);
     }
 
     private sealed class PendingGroupCall(CallSession session, GroupParticipant[] participants)
@@ -119,6 +122,14 @@ public sealed class CallSignalingService(
 
     private bool AllowsCallMode(string connection, CallDisplayMode mode, string transport) => mode switch
     {
+        CallDisplayMode.AudioVideo when transport == CallTransports.Sfu =>
+            GetContactPreferences(connection) is
+            {
+                AllowAudioCalls: true,
+                AllowVideoCalls: true,
+                SupportsGroupAudio: true,
+                SupportsGroupVideo: true
+            },
         CallDisplayMode.AudioVideo => GetContactPreferences(connection)?.AllowVideoCalls != false,
         CallDisplayMode.AudioOnly when transport == CallTransports.Sfu => GetContactPreferences(connection) is
             { AllowAudioCalls: true, SupportsGroupAudio: true },
@@ -205,7 +216,7 @@ public sealed class CallSignalingService(
             _options.SfuSharedSecret is not { Length: >= 32 } ||
             _options.SfuAccessLifetimeMinutes is <= 0 or > 30)
             throw new HubException("The group media service is unavailable.");
-        if (displayMode != CallDisplayMode.AudioOnly ||
+        if (displayMode is not (CallDisplayMode.AudioOnly or CallDisplayMode.AudioVideo) ||
             invitees.Count < 2 || invitees.ContainsKey(caller) ||
             invitees.Keys.Any(string.IsNullOrWhiteSpace) ||
             invitees.Values.Any(connections => connections.Length == 0) ||
@@ -235,9 +246,11 @@ public sealed class CallSignalingService(
                 _groupCalls.Values.Any(call => call.Participants.Keys.Intersect(users).Any()))
                 throw new HubException("A participant is already in a call.");
             var expiresAt = clock.GetUtcNow().AddSeconds(45);
-            var participants = new[] { new GroupParticipant(caller, CallParticipantRole.Host, [callerConnection]) }
-                .Concat(filtered.Select(item =>
-                    new GroupParticipant(item.User, CallParticipantRole.Invitee, item.Connections)))
+            var participants = new[] { new GroupParticipant(
+                    caller, CallParticipantRole.Host, [callerConnection], 0) }
+                .Concat(filtered.Select((item, index) =>
+                    new GroupParticipant(
+                        item.User, CallParticipantRole.Invitee, item.Connections, index + 1)))
                 .ToArray();
             var session = new CallSession(Guid.NewGuid(), room, caller, filtered[0].User, relayOnly,
                 expiresAt, CallTransports.Sfu, displayMode)
@@ -438,10 +451,11 @@ public sealed class CallSignalingService(
                 baseUrl,
                 baseUrl + "/whip/" + Uri.EscapeDataString(room),
                 baseUrl + "/whep/" + Uri.EscapeDataString(room),
-                CreateSfuToken(room, participant, "publish-audio", now, expiresAt),
-                CreateSfuToken(room, participant, "subscribe-audio", now, expiresAt),
+                CreateSfuToken(call, room, participant, "publish-audio", now, expiresAt),
+                CreateSfuToken(call, room, participant, "subscribe-audio", now, expiresAt),
                 expiresAt,
-                CreateIceServers(call.Session));
+                CreateIceServers(call.Session),
+                participant.Slot);
         }
         finally { _gate.Release(); }
     }
@@ -656,9 +670,11 @@ public sealed class CallSignalingService(
     }
 
     private string CreateSfuToken(
-        string room, GroupParticipant participant, string scope,
+        PendingGroupCall call, string room, GroupParticipant participant, string scope,
         DateTimeOffset now, DateTimeOffset expiresAt)
     {
+        var slot = participant.Slot;
+        var video = call.Session.DisplayMode == CallDisplayMode.AudioVideo;
         var header = Base64Url(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
             new { alg = "HS256", typ = "JWT" }));
         var payload = Base64Url(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
@@ -668,6 +684,8 @@ public sealed class CallSignalingService(
             device = participant.AcceptedConnection,
             room,
             scope,
+            slot,
+            video,
             nbf = now.AddSeconds(-30).ToUnixTimeSeconds(),
             exp = expiresAt.ToUnixTimeSeconds(),
             jti = Guid.NewGuid().ToString("N")

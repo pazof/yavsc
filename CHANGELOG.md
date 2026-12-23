@@ -7,13 +7,15 @@
 
 * [PostIt/Calls] Add group call invitations and participant state across SignalR, PostIt room multi-selection, Desktop, Android, and a Browser WebRTC adapter. Group sessions keep one accepted device per account, enforce relay-only policy per participant, and leave SFU media publishing behind an explicit configuration gate.
 
-* [PostIt/SFU] Activate group audio through a self-hosted .NET SIPSorcery sidecar using WHIP/WHEP, short scoped JWT access, relay-only TURN policy, and Browser, Android, and Linux Desktop media adapters. Add optional Compose deployment, health checks, cleanup limits, and focused SFU/security regressions while leaving group video disabled.
+* [PostIt/SFU] Activate group audio through a self-hosted .NET SIPSorcery sidecar using WHIP/WHEP, short scoped JWT access, relay-only TURN policy, and Browser, Android, and Linux Desktop media adapters. Add optional Compose deployment, health checks, cleanup limits, and focused SFU/security regressions.
+
+* [PostIt/SFU] Add VP8 group video with stable participant slots, multi-track SFU forwarding, participant tiles in PostIt, Browser and Android camera capture, and a C# Linux bridge driven by FFmpeg.
 
 * [Yavsc/Deployment] Add opt-in Yavsc.Sfu publication, systemd unit and `sfu.*` nginx generation to `contrib/Makefile`, with required URL/origin/secret validation before production installation.
 
 ### Fixed
 
-* [Tests] Make the root `make test` target run `dotnet clean` on `src/PostIt/PostIt/PostIt.csproj` in the requested configuration, then execute the six test projects sequentially. This avoids selecting the Android application as a test module and clears stale Avalonia XAML resources before the PostIt tests.
+* [Tests] Make the root `make test` target run `dotnet clean` on `src/PostIt/PostIt/PostIt.csproj` in the requested configuration, then execute the six test projects sequentially. This avoids selecting the Android application as a test module and clears stale Avalonia XAML resources before the PostIt tests. Pin only `PostIt.Tests` to xUnit 3.2.2, the version range required by Avalonia Headless, and skip unavailable xUnit report extensions for that one runner.
 
 ## [1.0.8-rc40] - unstable
 

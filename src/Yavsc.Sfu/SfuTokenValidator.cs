@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace Yavsc.Sfu;
 
-public sealed record SfuParticipant(string UserName, string DeviceId);
+public sealed record SfuParticipant(string UserName, string DeviceId, int Slot = 0, bool Video = false);
 
 public sealed class SfuTokenValidator(IOptions<SfuOptions> options)
 {
@@ -35,9 +35,16 @@ public sealed class SfuTokenValidator(IOptions<SfuOptions> options)
                 return false;
             var user = root.GetProperty("sub").GetString();
             var device = root.GetProperty("device").GetString();
+            var slot = root.TryGetProperty("slot", out var slotProperty) &&
+                slotProperty.TryGetInt32(out var parsedSlot)
+                ? parsedSlot
+                : 0;
+            var video = root.TryGetProperty("video", out var videoProperty) &&
+                videoProperty.ValueKind == JsonValueKind.True;
             if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(device))
                 return false;
-            participant = new(user, device);
+            if (slot is < 0 or > 15) return false;
+            participant = new(user, device, slot, video);
             return true;
         }
         catch (JsonException)

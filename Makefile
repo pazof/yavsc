@@ -34,11 +34,14 @@ test: clean-test-results
 	@set -e; \
 	for project in $(TEST_PROJECTS); do \
 		echo "🧪 Testing $$project"; \
+		REPORT_OPTIONS="--report-xunit-xml --report-xunit-html"; \
+		if [ "$$project" = "src/PostIt/PostIt.Tests/PostIt.Tests.csproj" ]; then \
+			REPORT_OPTIONS=""; \
+		fi; \
 		ASPNETCORE_ENVIRONMENT=Development \
 		TESTINGPLATFORM_EXITCODE_IGNORE="110" \
 		dotnet test --project "$$project" \
-			--report-xunit-xml \
-			--report-xunit-html \
+			$$REPORT_OPTIONS \
 			--results-directory "test-reports" \
 			$(UNITTESTEXTRA); \
 	done

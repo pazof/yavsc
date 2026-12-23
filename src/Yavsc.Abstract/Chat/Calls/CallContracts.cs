@@ -25,7 +25,7 @@ public static class CallHubMethods
 
 public sealed record ContactPreferences(bool AllowAudioCalls, bool AllowVideoCalls, bool AllowPrivateMessages,
     bool SupportsAudioOnly = false, bool SupportsLanAudioOnly = false,
-    bool SupportsGroupAudio = false);
+    bool SupportsGroupAudio = false, bool SupportsGroupVideo = false);
 
 public enum CallDisplayMode
 {
@@ -50,7 +50,8 @@ public enum CallParticipantState
 public sealed record CallParticipant(
     string UserName,
     CallParticipantRole Role,
-    CallParticipantState State);
+    CallParticipantState State,
+    int Slot = 0);
 
 public sealed record CallSession(
     Guid Id, string RoomName, string Caller, string Callee, bool RelayOnly,
@@ -59,8 +60,8 @@ public sealed record CallSession(
 {
     public CallParticipant[] Participants { get; init; } =
     [
-        new(Caller, CallParticipantRole.Host, CallParticipantState.Accepted),
-        new(Callee, CallParticipantRole.Invitee, CallParticipantState.Invited)
+        new(Caller, CallParticipantRole.Host, CallParticipantState.Accepted, 0),
+        new(Callee, CallParticipantRole.Invitee, CallParticipantState.Invited, 1)
     ];
 
     public bool IsGroup => Participants.Length > 2 || Transport == CallTransports.Sfu;
@@ -119,7 +120,8 @@ public sealed record CallMediaAccess(
     string PublishToken,
     string SubscribeToken,
     DateTimeOffset ExpiresAt,
-    CallIceServer[] IceServers);
+    CallIceServer[] IceServers,
+    int Slot = 0);
 
 public sealed record CallSignal(
     string Kind, string? Sdp = null, string? Candidate = null,

@@ -83,13 +83,15 @@ public sealed class CallSignalingClientTests
             "publish-token",
             "subscribe-token",
             DateTimeOffset.Parse("2026-10-26T01:05:00Z"),
-            [new(["turns:turn.example.test:5349"], "expires:nonce", "credential")]);
+            [new(["turns:turn.example.test:5349"], "expires:nonce", "credential")],
+            2);
         var readAccess = JsonSerializer.Deserialize<CallMediaAccess>(
             JsonSerializer.Serialize(access, options), options);
         Assert.NotNull(readAccess);
         Assert.Equal(access.WhipUrl, readAccess.WhipUrl);
         Assert.Equal(access.PublishToken, readAccess.PublishToken);
         Assert.Equal(access.SubscribeToken, readAccess.SubscribeToken);
+        Assert.Equal(access.Slot, readAccess.Slot);
         Assert.Equal(access.IceServers[0].Urls, readAccess.IceServers[0].Urls);
     }
 }

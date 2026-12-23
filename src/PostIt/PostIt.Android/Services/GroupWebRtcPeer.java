@@ -11,23 +11,44 @@ import java.util.concurrent.*;
 /** Android native audio peers for one WHIP publisher and one WHEP subscriber. */
 public final class GroupWebRtcPeer {
     private final Context context;
+    private final EglBase egl = EglBase.create();
+    private final SurfaceViewRenderer local;
+    private final SurfaceViewRenderer[] remote = new SurfaceViewRenderer[8];
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ArrayBlockingQueue<String> events = new ArrayBlockingQueue<>(64);
     private PeerConnectionFactory factory;
     private JavaAudioDeviceModule audioModule;
     private AudioSource audioSource;
     private AudioTrack audioTrack;
+    private VideoCapturer capturer;
+    private SurfaceTextureHelper texture;
+    private VideoSource videoSource;
+    private VideoTrack videoTrack;
+    private final List<RtpTransceiver> videoReceivers = new ArrayList<>();
+    private final VideoTrack[] remoteVideoTracks = new VideoTrack[8];
     private PeerConnection publish;
     private PeerConnection subscribe;
     private PeerConnection.RTCConfiguration rtcConfiguration;
     private String publishSdp;
     private String subscribeSdp;
     private volatile boolean closed;
+    private boolean videoEnabled;
 
     public GroupWebRtcPeer(Context context) {
         this.context = context.getApplicationContext();
+        local = new SurfaceViewRenderer(context);
+        local.init(egl.getEglBaseContext(), null);
+        local.setMirror(true);
+        for (int index = 0; index < remote.length; index++) {
+            remote[index] = new SurfaceViewRenderer(context);
+            remote[index].init(egl.getEglBaseContext(), null);
+            remote[index].setEnableHardwareScaler(true);
+        }
+        local.setEnableHardwareScaler(true);
     }
 
+    public android.view.View localView() { return local; }
+    public android.view.View remoteView(int index) { return remote[index]; }
     public String poll() { return events.poll(); }
 
     public void command(String json) {
@@ -53,9 +74,32 @@ public final class GroupWebRtcPeer {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context)
             .setEnableInternalTracer(false).createInitializationOptions());
         audioModule = JavaAudioDeviceModule.builder(context).createAudioDeviceModule();
-        factory = PeerConnectionFactory.builder().setAudioDeviceModule(audioModule).createPeerConnectionFactory();
+        factory = PeerConnectionFactory.builder().setAudioDeviceModule(audioModule)
+            .setVideoEncoderFactory(new DefaultVideoEncoderFactory(egl.getEglBaseContext(), true, true))
+            .setVideoDecoderFactory(new DefaultVideoDecoderFactory(egl.getEglBaseContext()))
+            .createPeerConnectionFactory();
         audioSource = factory.createAudioSource(new MediaConstraints());
         audioTrack = factory.createAudioTrack("postit-group-audio", audioSource);
+        videoEnabled = configuration.optBoolean("videoEnabled", false);
+        if (videoEnabled) {
+            Camera2Enumerator cameras = new Camera2Enumerator(context);
+            capturer = cameras.createCapturer(configuration.getString("camera"),
+                new CameraVideoCapturer.CameraEventsHandler() {
+                    public void onCameraError(String message) { error("Camera: " + message); }
+                    public void onCameraDisconnected() { error("Camera disconnected"); }
+                    public void onCameraFreezed(String message) { error("Camera frozen: " + message); }
+                    public void onCameraOpening(String name) {}
+                    public void onFirstFrameAvailable() {}
+                    public void onCameraClosed() { if (!closed) error("Camera closed unexpectedly"); }
+                });
+            if (capturer == null) throw new IllegalArgumentException("Camera unavailable");
+            texture = SurfaceTextureHelper.create(
+                "PostIt-group-camera", egl.getEglBaseContext());
+            videoSource = factory.createVideoSource(false);
+            capturer.initialize(texture, context, videoSource.getCapturerObserver());
+            videoTrack = factory.createVideoTrack("postit-group-video", videoSource);
+            videoTrack.addSink(local);
+        }
 
         List<PeerConnection.IceServer> servers = new ArrayList<>();
         JSONArray configuredServers = configuration.getJSONArray("iceServers");
@@ -83,12 +127,22 @@ public final class GroupWebRtcPeer {
         publish = factory.createPeerConnection(rtcConfiguration, new Observer("publish"));
         if (publish == null) throw new IllegalStateException("Cannot create WHIP peer");
         publish.addTrack(audioTrack, Collections.singletonList("postit-group"));
+        if (videoTrack != null) {
+            publish.addTrack(videoTrack, Collections.singletonList("postit-group"));
+            capturer.startCapture(640, 360, 15);
+        }
         createOffer(publish, "publish");
         refreshSubscribe();
     }
 
     private void refreshSubscribe() {
         if (subscribe != null) {
+            for (int index = 0; index < remoteVideoTracks.length; index++) {
+                if (remoteVideoTracks[index] != null) {
+                    remoteVideoTracks[index].removeSink(remote[index]);
+                    remoteVideoTracks[index] = null;
+                }
+            }
             subscribe.close();
             subscribe.dispose();
             subscribe = null;
@@ -99,6 +153,11 @@ public final class GroupWebRtcPeer {
             new RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY);
         for (int index = 0; index < 8; index++)
             subscribe.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO, receiveOnly);
+        videoReceivers.clear();
+        if (videoEnabled)
+            for (int index = 0; index < 8; index++)
+                videoReceivers.add(subscribe.addTransceiver(
+                    MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, receiveOnly));
         createOffer(subscribe, "subscribe");
     }
 
@@ -174,7 +233,15 @@ public final class GroupWebRtcPeer {
         public void onRemoveStream(MediaStream stream) {}
         public void onDataChannel(DataChannel channel) {}
         public void onRenegotiationNeeded() {}
-        public void onTrack(RtpTransceiver transceiver) {}
+        public void onTrack(RtpTransceiver transceiver) {
+            MediaStreamTrack track = transceiver.getReceiver().track();
+            if (!(track instanceof VideoTrack)) return;
+            int slot = videoReceivers.indexOf(transceiver);
+            if (slot >= 0) {
+                remoteVideoTracks[slot] = (VideoTrack)track;
+                remoteVideoTracks[slot].addSink(remote[slot]);
+            }
+        }
     }
 
     private void enqueue(Runnable action) {
@@ -197,13 +264,28 @@ public final class GroupWebRtcPeer {
     private void close() {
         if (closed) return;
         closed = true;
+        if (capturer != null) {
+            try { capturer.stopCapture(); } catch (Exception ignored) {}
+        }
         if (subscribe != null) { subscribe.close(); subscribe.dispose(); }
+        for (int index = 0; index < remoteVideoTracks.length; index++)
+            if (remoteVideoTracks[index] != null)
+                remoteVideoTracks[index].removeSink(remote[index]);
         if (publish != null) { publish.close(); publish.dispose(); }
+        if (videoTrack != null) videoTrack.dispose();
         if (audioTrack != null) audioTrack.dispose();
+        if (capturer != null) capturer.dispose();
+        if (texture != null) texture.dispose();
+        if (videoSource != null) videoSource.dispose();
         if (audioSource != null) audioSource.dispose();
         if (factory != null) factory.dispose();
         if (audioModule != null) audioModule.release();
-        events.offer("{\"type\":\"closed\"}");
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            local.release();
+            for (SurfaceViewRenderer view : remote) view.release();
+            egl.release();
+            events.offer("{\"type\":\"closed\"}");
+        });
         executor.shutdown();
     }
 }

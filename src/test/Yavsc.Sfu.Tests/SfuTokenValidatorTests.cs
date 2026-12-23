@@ -48,12 +48,26 @@ public sealed class SfuTokenValidatorTests
             context.Request, "call-123", "publish-audio", out _));
     }
 
+    [Fact]
+    public void Video_and_slot_claims_are_preserved()
+    {
+        var validator = Validator();
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Authorization = "Bearer " + Token(
+            "call-123", "publish-audio", "alice", "alice-device",
+            DateTimeOffset.UtcNow.AddMinutes(5), slot: 3, video: true);
+        Assert.True(validator.TryRead(
+            context.Request, "call-123", "publish-audio", out var participant));
+        Assert.Equal(3, participant.Slot);
+        Assert.True(participant.Video);
+    }
+
     private static SfuTokenValidator Validator() =>
         new(Options.Create(new SfuOptions { SharedSecret = Secret }));
 
     private static string Token(
         string room, string scope, string user, string device, DateTimeOffset expires,
-        string algorithm = "HS256")
+        string algorithm = "HS256", int slot = 0, bool video = false)
     {
         var header = Base64Url(JsonSerializer.SerializeToUtf8Bytes(new { alg = algorithm, typ = "JWT" }));
         var payload = Base64Url(JsonSerializer.SerializeToUtf8Bytes(new
@@ -63,6 +77,8 @@ public sealed class SfuTokenValidatorTests
             device,
             room,
             scope,
+            slot,
+            video,
             nbf = DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeSeconds(),
             exp = expires.ToUnixTimeSeconds()
         }));

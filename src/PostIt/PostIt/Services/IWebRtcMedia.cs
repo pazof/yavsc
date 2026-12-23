@@ -18,7 +18,9 @@ public sealed record WebRtcMediaStatus(string ConnectionState, string? LocalCand
 
 public sealed record GroupWebRtcMediaConfiguration(
     CallMediaAccess Access,
+    string Camera,
     string Microphone,
+    bool VideoEnabled = false,
     int ReceiveSlots = 8);
 
 public sealed record GroupWebRtcMediaStatus(
@@ -26,7 +28,10 @@ public sealed record GroupWebRtcMediaStatus(
     string SubscribeState,
     string? PublishCandidateType,
     string? SubscribeCandidateType,
-    long AudioPackets);
+    long AudioPackets,
+    long VideoPackets = 0);
+
+public sealed record GroupWebRtcRemoteVideo(int Slot, Control View);
 
 public interface IWebRtcMedia : IAsyncDisposable
 {
@@ -41,6 +46,8 @@ public interface IWebRtcMedia : IAsyncDisposable
 
 public interface IGroupWebRtcMedia : IAsyncDisposable
 {
+    Control? LocalVideo { get; }
+    IReadOnlyList<GroupWebRtcRemoteVideo> RemoteVideos { get; }
     event Action<GroupWebRtcMediaStatus>? StatusChanged;
     Task Completion { get; }
     Task StartAsync(GroupWebRtcMediaConfiguration configuration, CancellationToken ct);
