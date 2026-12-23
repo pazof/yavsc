@@ -45,8 +45,8 @@
             ]
         }
     },
-    "dotnet.defaultSolution": "yavsc.sln",
-    "axaml.selectedSolution": "/home/paul/Workspace/yavsc/yavsc.sln",
+    "dotnet.defaultSolution": "yavsc.slnx",
+    "axaml.selectedSolution": "/home/paul/Workspace/yavsc/yavsc.slnx",
     "chat.tools.terminal.autoApprove": {
         "dotnet build": true,
         "dotnet test": true

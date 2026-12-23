@@ -13,6 +13,10 @@
 
 * [Yavsc/Deployment] Add opt-in Yavsc.Sfu publication, systemd unit and `sfu.*` nginx generation to `contrib/Makefile`, with required URL/origin/secret validation before production installation.
 
+### Changed
+
+* [Build] Migrate the repository solution from `yavsc.sln` to the .NET solution XML format `yavsc.slnx`, and update VS Code solution selection accordingly.
+
 ### Fixed
 
 * [Yavsc/Deployment] Source `.production.env` directly inside systemd unit generation so quoted SMTP, API-key and SFU secrets are not interpolated into malformed shell assignments.
