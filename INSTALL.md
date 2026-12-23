@@ -113,8 +113,8 @@ characters. Then use the existing deployment command:
 
 ```bash
 cd contrib
-make reinstall-prod SFU_ENABLED=true
-make generate-nginx-prod SFU_ENABLED=true
+make reinstall-prod
+make generate-nginx-prod
 ```
 
 This adds `Yavsc.Sfu` to publication, systemd and the `sfu.*` nginx vhost.
