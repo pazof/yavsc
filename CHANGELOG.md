@@ -15,7 +15,9 @@
 
 ### Fixed
 
-* [Yavsc/Deployment] Make `contrib/Makefile` production-only, remove the preproduction service/domain prefixes, and validate/export the SFU secret without shell interpolation so generated systemd units support quoted and metacharacter-containing secrets.
+* [Yavsc/Deployment] Source `.production.env` directly inside systemd unit generation so quoted SMTP, API-key and SFU secrets are not interpolated into malformed shell assignments.
+
+* [Yavsc/Deployment] Make `contrib/Makefile` production-only, remove the preproduction service/domain prefixes, and validate/export the SFU secret without shell interpolation so generated systemd units support quoted and metacharacter-containing secrets. Distinguish a missing `SFU_SHARED_SECRET` from one shorter than 32 characters.
 
 * [Tests] Make the root `make test` target run `dotnet clean` on `src/PostIt/PostIt/PostIt.csproj` in the requested configuration, then execute the six test projects sequentially. This avoids selecting the Android application as a test module and clears stale Avalonia XAML resources before the PostIt tests. Pin only `PostIt.Tests` to xUnit 3.2.2, the version range required by Avalonia Headless, and skip unavailable xUnit report extensions for that one runner.
 

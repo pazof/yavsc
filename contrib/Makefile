@@ -29,56 +29,57 @@ generated/yavscApi.service:
 generated/yavscSfu.service:
 
 check-sfu-config:
-	@test -n "$$Sfu_PORT" || (echo "Sfu_PORT is required when SFU_ENABLED=true" >&2; exit 1)
-	@test -n "$$SFU_SERVICE_URL" || (echo "SFU_SERVICE_URL is required when SFU_ENABLED=true" >&2; exit 1)
-	@test -n "$$SFU_ALLOWED_ORIGIN" || (echo "SFU_ALLOWED_ORIGIN is required when SFU_ENABLED=true" >&2; exit 1)
-	@test $${#SFU_SHARED_SECRET} -ge 32 || \
+	@set -a; \
+	. ./.production.env; \
+	set +a; \
+	test -n "$$Sfu_PORT" || (echo "Sfu_PORT is required when SFU_ENABLED=true" >&2; exit 1); \
+	test -n "$$SFU_SERVICE_URL" || (echo "SFU_SERVICE_URL is required when SFU_ENABLED=true" >&2; exit 1); \
+	test -n "$$SFU_ALLOWED_ORIGIN" || (echo "SFU_ALLOWED_ORIGIN is required when SFU_ENABLED=true" >&2; exit 1); \
+	if [ -z "$$SFU_SHARED_SECRET" ]; then \
+		echo "SFU_SHARED_SECRET is missing from .production.env" >&2; \
+		exit 1; \
+	fi; \
+	test $${#SFU_SHARED_SECRET} -ge 32 || \
 		(echo "SFU_SHARED_SECRET must contain at least 32 characters" >&2; exit 1)
 
 generated/yavscSfu.service: generated/ template.sfu.service Makefile .production.env
 	$(MAKE) check-sfu-config
-	@cat template.sfu.service | APP_NAME="Sfu" \
-	DESTDIR="$(DESTDIR)" \
-	HTTP_HOST="$(HTTP_HOST)" \
-	HTTP_PORT="$(Sfu_PORT)" \
-	APPDIR="$(APPDIR)/sfu" \
-	APP_BASEDIR="$(APPDIR)" \
-	APP_SYSLOG_ID="yavscSfu" \
-	ENV="production" \
-	envsubst > $@
+	@set -a; \
+	. ./.production.env; \
+	APP_NAME="Sfu"; \
+	HTTP_PORT="$$Sfu_PORT"; \
+	APP_BASEDIR="$$APPDIR"; \
+	APPDIR="$$APP_BASEDIR/sfu"; \
+	APP_SYSLOG_ID="yavscSfu"; \
+	ENV="production"; \
+	set +a; \
+	envsubst < template.sfu.service > $@
 	@echo Created service file: $@
 
 generated/yavsc%.service: generated/ template.service Makefile .production.env
-	@AUDIO_VIDEO_CALLS_ENABLED=false; \
+	@set -a; \
+	. ./.production.env; \
+	APP_NAME="$*"; \
+	APP_BASEDIR="$$APPDIR"; \
+	case "$*" in \
+		Org) HTTP_PORT="$$Org_PORT" ;; \
+		Blogs) HTTP_PORT="$$Blogs_PORT" ;; \
+		Api) HTTP_PORT="$$Api_PORT" ;; \
+		*) echo "Unknown service: $*" >&2; exit 1 ;; \
+	esac; \
+	APPDIR="$$APP_BASEDIR/$(call service_subdir,$*)"; \
+	APP_SYSLOG_ID="yavsc$*"; \
+	ENV="production"; \
+	AUDIO_VIDEO_CALLS_ENABLED=false; \
 	AUDIO_VIDEO_CALLS_SFU_URL=; \
 	AUDIO_VIDEO_CALLS_SFU_SECRET=; \
 	if [ "$*" = "Api" ]; then \
 		AUDIO_VIDEO_CALLS_ENABLED="$(SFU_ENABLED)"; \
-		AUDIO_VIDEO_CALLS_SFU_URL="$(SFU_SERVICE_URL)"; \
+		AUDIO_VIDEO_CALLS_SFU_URL="$$SFU_SERVICE_URL"; \
 		AUDIO_VIDEO_CALLS_SFU_SECRET="$$SFU_SHARED_SECRET"; \
 	fi; \
-	export AUDIO_VIDEO_CALLS_ENABLED AUDIO_VIDEO_CALLS_SFU_URL AUDIO_VIDEO_CALLS_SFU_SECRET; \
-	cat template.service | APP_NAME="$*" \
-	DESTDIR="$(DESTDIR)" \
-	HTTP_HOST="$(HTTP_HOST)" \
-	HTTP_PORT="$($*_PORT)" \
-	APPDIR="$(APPDIR)/$(call service_subdir,$*)" \
-	APP_BASEDIR="$(APPDIR)" \
-	APP_SYSLOG_ID="yavsc$*" \
-	POSTGRES_HOST="$(POSTGRES_HOST)" \
-	POSTGRES_PORT="$(POSTGRES_PORT)" \
-	POSTGRES_DB="$(POSTGRES_DB)" \
-	POSTGRES_USER="$(POSTGRES_USER)" \
-	POSTGRES_PASSWORD="$(POSTGRES_PASSWORD)" \
-	ANTHROPIC_API_KEY="$(ANTHROPIC_API_KEY)" \
-	ANTHROPIC_MAX_TOKENS="$(ANTHROPIC_MAX_TOKENS)" \
-	ASPNETCORE_Smtp__Host="$(ASPNETCORE_Smtp__Host)" \
-	ASPNETCORE_Smtp__Port="$(ASPNETCORE_Smtp__Port)" \
-	ASPNETCORE_Smtp__SenderName=$(ASPNETCORE_Smtp__SenderName) \
-	ASPNETCORE_Smtp__SenderEmail="$(ASPNETCORE_Smtp__SenderEmail)" \
-	ASPNETCORE_Smtp__UserName="$(ASPNETCORE_Smtp__UserName)" \
-	ASPNETCORE_Smtp__Password="$(ASPNETCORE_Smtp__Password)" \
-	envsubst > $@
+	set +a; \
+	envsubst < template.service > $@
 	@echo Created service file: $@
 
 generate-service-units: generated/yavscOrg.service generated/yavscBlogs.service generated/yavscApi.service $(addprefix generated/yavsc,$(addsuffix .service,$(SFU_PROJECTS)))
