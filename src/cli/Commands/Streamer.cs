@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace cli {
 
-    public class Streamer: ICommander {
+    public class Streamer: ICLICommand {
         private readonly ClientWebSocket _client;
         private readonly ILogger _logger;
         private readonly ConnectionSettings _cxSettings;

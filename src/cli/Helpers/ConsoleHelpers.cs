@@ -6,7 +6,7 @@ namespace cli.Helpers
 {
     public static class ConsoleHelpers
     {
-        public static CommandLineApplication Integrate(this CommandLineApplication rootApp, ICommander commander)
+        public static CommandLineApplication Integrate(this CommandLineApplication rootApp, ICLICommand commander)
         {
             return commander.Integrate(rootApp);
         }

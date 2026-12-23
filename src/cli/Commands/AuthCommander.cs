@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace cli.Commands
 {
-    public class AuthCommander : ICommander
+    public class AuthCommander : ICLICommand
     {
         private CommandArgument _login;
         private CommandOption _apiKey;

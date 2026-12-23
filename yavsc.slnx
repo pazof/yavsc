@@ -5,7 +5,6 @@
     <Platform Name="x86" />
   </Configurations>
   <Folder Name="/src/">
-    <Project Path="src/cli/cli.csproj" />
     <Project Path="src/Yavsc.Abstract/Yavsc.Abstract.csproj" />
     <Project Path="src/Yavsc.Api.Client/Yavsc.Api.Client.csproj" />
     <Project Path="src/Yavsc.Api/Yavsc.Api.csproj" />
@@ -18,8 +17,8 @@
     <Project Path="src/PostIt/PostIt.Android/PostIt.Android.csproj" />
     <Project Path="src/PostIt/PostIt.Browser/PostIt.Browser.csproj" />
     <Project Path="src/PostIt/PostIt.Desktop/PostIt.Desktop.csproj" />
-    <Project Path="src/PostIt/PostIt.Tests/PostIt.Tests.csproj" />
     <Project Path="src/PostIt/PostIt/PostIt.csproj" />
+    <Project Path="src/PostIt/PostIt.Tests/PostIt.Tests.csproj" />
   </Folder>
   <Folder Name="/src/test/">
     <Project Path="src/test/Yavsc.Api.Tests/Yavsc.Api.Tests.csproj" />
@@ -27,6 +26,9 @@
     <Project Path="src/test/Yavsc.Org.Tests/Yavsc.Org.Tests.csproj" />
     <Project Path="src/test/Yavsc.Server.Tests/Yavsc.Server.Tests.csproj" />
     <Project Path="src/test/Yavsc.Tests.Shared/Yavsc.Tests.Shared.csproj" />
+    <Project Path="src/test/Yavsc.Sfu.Tests/Yavsc.Sfu.Tests.csproj" />
   </Folder>
-  <Project Path="src/test/Yavsc.Sfu.Tests/Yavsc.Sfu.Tests.csproj" />
+  <Folder Name="/src/cli/">
+    <Project Path="src/cli/cli.csproj" />
+  </Folder>
 </Solution>

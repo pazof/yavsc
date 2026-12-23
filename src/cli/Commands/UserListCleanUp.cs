@@ -9,7 +9,7 @@ using Yavsc.Services;
 
 namespace cli.Commands
 {
-    public class UserListCleanUp : ICommander
+    public class UserListCleanUp : ICLICommand
     {
         public CommandLineApplication Integrate(CommandLineApplication rootApp)
         {

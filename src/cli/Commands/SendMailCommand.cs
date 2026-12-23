@@ -5,7 +5,7 @@ using Yavsc.Services;
 
 namespace cli
 {
-    public class SendMailCommandProvider : ICommander
+    public class SendMailCommandProvider : ICLICommand
     {
         MailSender emailer;
         private ILogger<SendMailCommandProvider> logger;
