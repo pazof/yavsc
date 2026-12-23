@@ -8,7 +8,6 @@ namespace Yavsc.Blogs.Controllers
 {
     using Yavsc.Attributes.Validation;
     using Yavsc.Models;
-    using Yavsc.Models.Blog;
     using Yavsc.Models.Billing;
     using Yavsc.Exceptions;
     using Yavsc.Server.Helpers;
@@ -46,9 +45,7 @@ namespace Yavsc.Blogs.Controllers
         }
 
         // GET: api/v1/fs/{subdir}
-        // Liste les fichiers du sous-répertoire personnel de l'utilisateur,
-        // en enrichissant chaque entrée de l'identifiant de métadonnées
-        // UploadedFile.Id quand une ligne existe (cf. POST ci-dessous).
+        // Liste les fichiers du sous-répertoire personnel de l'utilisateur.
         [HttpGet("{*subdir}")]
         public IActionResult GetDir([ValidRemoteUserFilePath] string subdir="")
         {
@@ -61,36 +58,14 @@ namespace Yavsc.Blogs.Controllers
             // (a GUID in production), so passing uid here made the listing
             // look under {Blog}/{sub-GUID} — an empty tree, hence the
             // "Mes fichiers" page listing nothing. Resolve the login and
-            // list under it. OwnerId on UploadedFile stays "sub" (uid),
-            // so EnrichWithFileIds still queries by uid.
+            // list under it.
             var user = dbContext.Users.SingleOrDefault(u => u.Id == uid);
             if (user == null) return NotFound();
             var files = FileSystemHelpers.GetUserFiles(siteSettings, user.UserName, subdir);
-            EnrichWithFileIds(files, uid, subdir);
             return Ok(files);
         }
 
-        // Reporte l'UploadedFile.Id (quand il existe) sur chaque entrée
-        // retournée par la liste, pour que le client lourd puisse attacher
-        // le fichier à un devis/demande par référence.
-        void EnrichWithFileIds(UserDirectoryInfo dir, string ownerId, string subdir)
-        {
-            if (dir?.Files == null || dir.Files.Length == 0) return;
-            var relPaths = dir.Files
-                .Select(f => RelPath(subdir, f.Name))
-                .ToHashSet();
-            var byPath = dbContext.UploadedFiles
-                .Where(u => u.OwnerId == ownerId && relPaths.Contains(u.Path))
-                .ToDictionary(u => u.Path, u => u.Id);
-            foreach (var f in dir.Files)
-            {
-                var rel = RelPath(subdir, f.Name);
-                if (byPath.TryGetValue(rel, out var id)) f.Id = id;
-            }
-        }
-
-        // Chemin relatif au racine de l'espace perso de l'utilisateur,
-        // tel que stocké dans UploadedFile.Path (sans segment utilisateur).
+        // Chemin relatif à la racine de l'espace perso de l'utilisateur.
         static string RelPath(string subdir, string fileName)
         {
             // Normalize with '/' for cross-platform consistency in DB.
@@ -156,33 +131,6 @@ namespace Yavsc.Blogs.Controllers
                 var item = user.ReceiveUserFile(destDir, f);
                 if (!item.QuotaOffense)
                 {
-                    // Persiste une ligne de métadonnées UploadedFile,
-                    // propriétaire = l'utilisateur courant, chemin relatif
-                    // à son espace perso. Upsert sur (OwnerId, Path) pour
-                    // le re-téléversement (même fichier écrasé sur disque).
-                    var rel = RelPath(subdir, item.FileName);
-                    var existing = dbContext.UploadedFiles
-                        .FirstOrDefault(u => u.OwnerId == uid && u.Path == rel);
-                    if (existing == null)
-                    {
-                        var uploaded = new UploadedFile
-                        {
-                            OwnerId = uid,
-                            Path = rel,
-                            ContentType = f.ContentType,
-                            Length = f.Length
-                        };
-                        dbContext.UploadedFiles.Add(uploaded);
-                        dbContext.SaveChanges(User.GetUserId());
-                        item.FileId = uploaded.Id;
-                    }
-                    else
-                    {
-                        existing.ContentType = f.ContentType;
-                        existing.Length = f.Length;
-                        dbContext.SaveChanges(User.GetUserId());
-                        item.FileId = existing.Id;
-                    }
                     item.Length = f.Length;
                     item.ContentType = f.ContentType;
                 }
@@ -199,62 +147,6 @@ namespace Yavsc.Blogs.Controllers
                 i++;
             };
             return Ok(received);
-        }
-
-        // GET: api/v1/fs/file/{fileId}
-        // Télécharge une pièce jointe référencée par son UploadedFile.Id.
-        // Autorise : le propriétaire du fichier, ou toute partie (client /
-        // fournisseur) d'un devis ou d'une demande auquel ce fichier est
-        // rattaché via EstimateAttachedFile / QueryAttachedFile. Les octets
-        // sont lus depuis l'espace perso du propriétaire, sur le disque de
-        // ce host Blogs (le host API ne possède pas ces octets).
-        [HttpGet("file/{fileId:long}")]
-        public IActionResult GetFile(long fileId)
-        {
-            var file = dbContext.UploadedFiles.FirstOrDefault(u => u.Id == fileId);
-            if (file == null) return NotFound(new { error = "file not found" });
-
-            var uid = User.GetUserId();
-            if (!CanReadFile(file, uid))
-                return Forbid();
-
-            var ownerUserName = dbContext.Users
-                .Where(u => u.Id == file.OwnerId)
-                .Select(u => u.UserName)
-                .FirstOrDefault();
-            if (string.IsNullOrEmpty(ownerUserName))
-                return NotFound(new { error = "owner not found" });
-
-            var physicalPath = Path.Combine(siteSettings.UserFilesRoot, ownerUserName, file.Path ?? "");
-            var fi = new FileInfo(physicalPath);
-            if (!fi.Exists) return NotFound(new { error = "file not on disk" });
-
-            var contentType = string.IsNullOrWhiteSpace(file.ContentType)
-                ? "application/octet-stream" : file.ContentType;
-            var stream = fi.OpenRead();
-            return File(stream, contentType, fi.Name);
-        }
-
-        // Le propriétaire peut toujours lire son fichier ; sinon, il faut
-        // que le fichier soit rattaché à un devis ou une demande dont
-        // l'appelant est partie (client ou fournisseur). Les admin sont
-        // autorisés comme pour le reste du workflow.
-        bool CanReadFile(UploadedFile file, string uid)
-        {
-            if (User.IsInRole(Constants.AdminName)) return true;
-            if (file.OwnerId == uid) return true;
-
-            if (dbContext.EstimateAttachedFiles.Any(a =>
-                a.FileId == file.Id &&
-                (a.Estimate.ClientId == uid || a.Estimate.OwnerId == uid)))
-                return true;
-
-            if (dbContext.QueryAttachedFiles.Any(a =>
-                a.FileId == file.Id &&
-                (a.Command.ClientId == uid || a.Command.PerformerId == uid)))
-                return true;
-
-            return false;
         }
 
         [Route("/api/fsc/addquota/{uname}/{len}")]

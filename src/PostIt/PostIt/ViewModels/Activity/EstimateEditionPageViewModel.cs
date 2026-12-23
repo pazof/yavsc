@@ -69,7 +69,7 @@ public partial class EstimateEditionPageViewModel : ViewModelBase
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(AddAttachmentCommand))]
     public partial long? EstimateId { get; set; }
 
-    /// <summary>Pièces jointes rattachées au devis (par référence).</summary>
+    /// <summary>Pièces jointes rattachées au devis par chemin relatif.</summary>
     [ObservableProperty]
     public partial ObservableCollection<AttachmentDto> Attachments { get; set; } = new();
 
@@ -210,7 +210,7 @@ public partial class EstimateEditionPageViewModel : ViewModelBase
 
     /// <summary>
     /// Ouvre la page « My Files » en mode sélecteur ; le fichier choisi
-    /// est rattaché au devis par référence via
+    /// est rattaché au devis par son chemin via
     /// <c>POST estimate/{id}/attachments</c>.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanAddAttachment))]
@@ -225,11 +225,11 @@ public partial class EstimateEditionPageViewModel : ViewModelBase
         }
 
         var estimateId = EstimateId.Value;
-        var picker = new MyFilesViewModel(_fsClient, async fileId =>
+        var picker = new MyFilesViewModel(_fsClient, async filePath =>
         {
             try
             {
-                await _estimateClient.AttachFileAsync(estimateId, fileId).ConfigureAwait(true);
+                await _estimateClient.AttachFileAsync(estimateId, filePath).ConfigureAwait(true);
                 await LoadAttachmentsAsync().ConfigureAwait(true);
                 NotificationService.Instance.PostInfo("Pièce jointe ajoutée au devis.");
             }
@@ -249,7 +249,10 @@ public partial class EstimateEditionPageViewModel : ViewModelBase
         IsBusy = true;
         try
         {
-            await _estimateClient.DetachFileAsync(EstimateId.Value, attachment.FileId).ConfigureAwait(true);
+            await _estimateClient.DetachFileAsync(
+                    EstimateId.Value,
+                    attachment.Path ?? throw new InvalidOperationException("Chemin de fichier indisponible."))
+                .ConfigureAwait(true);
             Attachments.Remove(attachment);
             NotificationService.Instance.PostInfo("Pièce jointe détachée du devis.");
         }
@@ -270,8 +273,13 @@ public partial class EstimateEditionPageViewModel : ViewModelBase
         IsBusy = true;
         try
         {
-            var bytes = await _fsClient.DownloadFileAsync(attachment.FileId).ConfigureAwait(true);
-            var name = System.IO.Path.GetFileName(attachment.Path ?? "file");
+            var path = attachment.Path ?? throw new InvalidOperationException("Chemin de fichier indisponible.");
+            var bytes = await _fsClient.DownloadFileAsync(
+                    attachment.OwnerName
+                        ?? throw new InvalidOperationException("Proprietaire du fichier indisponible."),
+                    path)
+                .ConfigureAwait(true);
+            var name = System.IO.Path.GetFileName(path);
             var saved = await FileSaveHelpers.SaveAsync(name, "bin", bytes).ConfigureAwait(true);
             NotificationService.Instance.PostInfo(saved ? "Fichier enregistré." : "Téléchargement annulé.");
         }

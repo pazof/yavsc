@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
+using Yavsc.Abstract.Files;
 
 namespace Yavsc.Api.Client;
 
@@ -29,14 +30,20 @@ public sealed class UserFilesApiClient
 
     private readonly IYavscApiClient _api;
     private readonly Uri _baseAddress;
+    private readonly Func<string> _fileServerAuthority;
 
-    public UserFilesApiClient(IYavscApiClient api, string blogsBaseAddress)
+    public UserFilesApiClient(
+        IYavscApiClient api,
+        string blogsBaseAddress,
+        Func<string>? fileServerAuthority = null)
     {
         _api = api ?? throw new ArgumentNullException(nameof(api));
         if (string.IsNullOrEmpty(blogsBaseAddress))
             throw new ArgumentException("Base address is required.", nameof(blogsBaseAddress));
 
         _baseAddress = new Uri(blogsBaseAddress);
+        _fileServerAuthority = fileServerAuthority
+            ?? (() => _baseAddress.GetLeftPart(UriPartial.Authority));
         _api.Http.BaseAddress = _baseAddress;
     }
 
@@ -53,8 +60,7 @@ public sealed class UserFilesApiClient
     /// <summary>
     /// Téléverse des fichiers dans le sous-répertoire
     /// <paramref name="subdir"/> (<c>POST fs/{subdir}</c> multipart).
-    /// Renvoie les métadonnées des fichiers reçus, dont l'identifiant
-    /// <see cref="FileReceivedDto.FileId"/> servant à l'attachement.
+    /// Renvoie les métadonnées des fichiers reçus.
     /// </summary>
     public Task<List<FileReceivedDto>> UploadAsync(string subdir, IReadOnlyCollection<UploadFile> files, CancellationToken ct = default)
     {
@@ -107,17 +113,59 @@ public sealed class UserFilesApiClient
         return _api.CallAsync(HttpMethod.Delete, $"{PathPrefix}/{path.TrimStart('/')}", ct: ct);
     }
 
-    /// <summary>
-    /// Télécharge une pièce jointe référencée par son identifiant
-    /// <see cref="FileReceivedDto.FileId"/> / <see cref="AttachmentDto.FileId"/>
-    /// (<c>GET fs/file/{fileId}</c>). Renvoie les octets bruts ; le serveur
-    /// (host Blogs) autorise l'appelant (propriétaire ou partie au
-    /// devis/demande auquel le fichier est rattaché).
-    /// </summary>
-    public Task<byte[]> DownloadFileAsync(long fileId, CancellationToken ct = default)
+    public Task<byte[]> DownloadFileAsync(
+        string ownerLogin, string relativePath, CancellationToken ct = default)
     {
-        if (fileId <= 0) throw new ArgumentOutOfRangeException(nameof(fileId));
-        return _api.DownloadAsync(HttpMethod.Get, $"{PathPrefix}/file/{fileId}", ct);
+        var source = ResolveOwnedFileUri(ownerLogin, relativePath);
+        return _api.DownloadAsync(HttpMethod.Get, source.AbsoluteUri, ct);
+    }
+
+    public Uri ResolveOwnedFileUri(string ownerLogin, string relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(ownerLogin))
+            throw new ArgumentException("The owner login is required.", nameof(ownerLogin));
+        if (string.IsNullOrWhiteSpace(relativePath))
+            throw new ArgumentException("A relative path is required.", nameof(relativePath));
+
+        var owner = ownerLogin.Trim();
+        if (owner.Contains('/') || owner.Contains('\\') || owner is "." or "..")
+            throw new ArgumentException("The owner login must be one path segment.", nameof(ownerLogin));
+        var segments = relativePath.Replace('\\', '/')
+            .Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0 || segments.Any(segment => segment is "." or ".."))
+            throw new ArgumentException("The relative path is invalid.", nameof(relativePath));
+        var path = $"{Uri.EscapeDataString(owner)}/{string.Join('/', segments.Select(Uri.EscapeDataString))}";
+        return FileServerUrlHelpers.GetUserFilesUri(_fileServerAuthority(), path);
+    }
+
+    public async Task<byte[]> DownloadFileRangeAsync(
+        string ownerLogin, string relativePath, long offset, int count, long size,
+        CancellationToken ct = default)
+    {
+        if (offset < 0 || count <= 0 || count > 256 * 1024 || offset >= size)
+            throw new ArgumentOutOfRangeException(nameof(offset), "Invalid user-file byte range.");
+
+        var source = ResolveOwnedFileUri(ownerLogin, relativePath);
+        var end = offset + Math.Min(count, size - offset) - 1;
+        using var response = await _api.SendAuthenticatedAsync(() =>
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, source);
+            request.Headers.Range = new RangeHeaderValue(offset, end);
+            return request;
+        }, ct).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var range = response.Content.Headers.ContentRange;
+        if (response.StatusCode != System.Net.HttpStatusCode.PartialContent || range?.Unit != "bytes"
+            || range.From != offset || range.To != end || range.Length != size)
+            throw new InvalidDataException("Le serveur n'a pas respecte la plage demandee pour le fichier.");
+        var length = checked((int)(end - offset + 1));
+        var bytes = new byte[length];
+        await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await stream.ReadExactlyAsync(bytes, ct).ConfigureAwait(false);
+        var extra = new byte[1];
+        if (await stream.ReadAsync(extra.AsMemory(), ct).ConfigureAwait(false) != 0)
+            throw new InvalidDataException("Reponse fichier plus grande que la plage demandee.");
+        return bytes;
     }
 
     /// <summary>

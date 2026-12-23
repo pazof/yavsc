@@ -227,6 +227,56 @@ public sealed class BlogAttachmentAuthorizationMiddlewareTests
         }
     }
 
+    [Fact]
+    public async Task File_server_streams_a_personal_video_by_path_and_range_without_a_file_row()
+    {
+        await using var db = CreateDb();
+        var root = Path.Combine(Path.GetTempPath(), $"yavsc-personal-video-{Guid.NewGuid():N}");
+        var directory = Path.Combine(root, "alice", "captures");
+        Directory.CreateDirectory(directory);
+        var bytes = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
+        await File.WriteAllBytesAsync(
+            Path.Combine(directory, "cut final.mp4"),
+            bytes,
+            TestContext.Current.CancellationToken);
+        try
+        {
+            using var provider = new PhysicalFileProvider(root);
+            var builder = WebApplication.CreateBuilder();
+            builder.WebHost.UseTestServer();
+            builder.Services.AddSingleton(db);
+            builder.Services.AddSingleton<IAuthorizationService>(
+                new PermissionHandlerAuthorizationService(new PermissionHandler(db)));
+            await using var app = builder.Build();
+            app.UseMiddleware<BlogAttachmentAuthorizationMiddleware>();
+            app.UseFileServer(new FileServerOptions
+            {
+                FileProvider = provider,
+                RequestPath = Constants.UserFilesPath
+            });
+            await app.StartAsync(TestContext.Current.CancellationToken);
+            using var http = app.GetTestClient();
+            using var request = new HttpRequestMessage(
+                HttpMethod.Get,
+                $"{Constants.UserFilesPath}/alice/captures/cut%20final.mp4");
+            request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(5, 11);
+
+            using var response = await http.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                TestContext.Current.CancellationToken);
+
+            Assert.Equal(HttpStatusCode.PartialContent, response.StatusCode);
+            Assert.Equal(bytes[5..12],
+                await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+            Assert.Empty(db.UploadedFiles);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static ApplicationDbContext CreateDb()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()

@@ -32,7 +32,8 @@ namespace Yavsc.Services
         Task<Stream> OpenSegmentAsync(Guid id, int sequence, string? viewerId, CancellationToken ct);
         Task<Stream> OpenReplayAsync(Guid id, CancellationToken ct);
         Task<bool> PrepareNextReplayAsync(IPodcastReplayRemuxer remuxer, CancellationToken ct);
-        Task RetryReplayAsync(Guid id, string ownerId, CancellationToken ct);
+        /// <summary>Ensures that an ended owned podcast has a source available for video editing.</summary>
+        Task<PodcastResponse> InitializeEditorAsync(Guid id, string ownerId, CancellationToken ct);
         Task<PodcastResponse> SaveDraftAsync(Guid id, string ownerId, SavePodcastDraftRequest request, CancellationToken ct);
         Task<PodcastResponse> PublishDraftAsync(Guid id, string ownerId, int revision, CancellationToken ct);
         Task<Stream> OpenDraftSourceAsync(Guid id, string ownerId, CancellationToken ct);

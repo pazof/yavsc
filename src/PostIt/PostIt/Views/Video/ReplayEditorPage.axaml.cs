@@ -13,14 +13,14 @@ using PostIt.ViewModels;
 
 namespace PostIt.Views.Blogs;
 
-/// <summary>Plays the owner-only draft source and captures marks for <see cref="ReplayEditorPageViewModel"/>.</summary>
+/// <summary>Plays a podcast draft or personal user-file source for <see cref="VideoEditorViewModel"/>.</summary>
 public partial class ReplayEditorPage : ContentPage
 {
     private readonly DispatcherTimer _positionTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private LibVLC? _libVlc;
     private MediaPlayer? _player;
-    private PodcastReplayMediaInput? _input;
-    private ReplayEditorPageViewModel? _vm;
+    private MediaInput? _input;
+    private VideoEditorViewModel? _vm;
     private string? _snapshotDirectory;
     private Task _snapshot = Task.CompletedTask;
     private bool? _isWideLayout;
@@ -32,7 +32,13 @@ public partial class ReplayEditorPage : ContentPage
         SizeChanged += (_, _) => UpdateResponsiveLayout();
         _positionTimer.Tick += (_, _) =>
         {
-            if (_player is { } player && _vm is { } vm) vm.CurrentTimeMs = Math.Max(0, player.Time);
+            if (_player is not { } player) return;
+            var time = Math.Max(0, player.Time);
+            if (_vm is not null)
+            {
+                _vm.CurrentTimeMs = time;
+                if (player.Length > 0) _vm.SetMediaDurationMs(player.Length);
+            }
         };
     }
 
@@ -78,17 +84,28 @@ public partial class ReplayEditorPage : ContentPage
     private void InitializePlayer()
     {
         ReleasePlayer();
-        if (Design.IsDesignMode || DataContext is not ReplayEditorPageViewModel vm) return;
+        if (Design.IsDesignMode) return;
         try
         {
-            if (vm.SourceBytes <= 0) throw new InvalidOperationException("La source du brouillon n'est pas disponible.");
-            _vm = vm;
-            vm.SeekRequested += Seek;
-            vm.CaptureThumbnail = CaptureThumbnailAsync;
             _snapshotDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 App.AppName, "replay-editor", Guid.NewGuid().ToString("N"));
-            _input = new PodcastReplayMediaInput(vm.PodcastClient, vm.Podcast.Id, vm.SourceBytes, draftSource: true);
-            _input.Failed += InputFailed;
+            if (DataContext is VideoEditorViewModel vm)
+            {
+                if (vm.SourceBytes <= 0)
+                    throw new InvalidOperationException(vm is PodcastVideoEditorViewModel
+                        ? "La source du brouillon n'est pas disponible."
+                        : "La source video n'est pas disponible.");
+                _vm = vm;
+                vm.SeekRequested += Seek;
+                vm.CaptureThumbnail = CaptureThumbnailAsync;
+                _input = vm.CreateMediaInput();
+                PlaybackStatus.Text = vm.PlaybackSourceStatus;
+            }
+            else
+            {
+                return;
+            }
+            if (_input is IEditorMediaInput managedInput) managedInput.Failed += InputFailed;
             _libVlc = new LibVLC();
             _player = new MediaPlayer(_libVlc);
             using var media = new Media(_libVlc, _input);
@@ -103,8 +120,7 @@ public partial class ReplayEditorPage : ContentPage
                 if (ReferenceEquals(_player, player) && surface is LibVLCSharp.Avalonia.VideoView desktopVideo)
                     desktopVideo.TryUpdateNativeControlPosition();
             }, DispatcherPriority.Loaded);
-            PlaybackStatus.Text = "Source privee du brouillon.";
-            if (!_player.Play(media)) PlaybackStatus.Text = "Impossible de lire la source du brouillon.";
+            if (!_player.Play(media)) PlaybackStatus.Text = "Impossible de lire la source video.";
             _positionTimer.Start();
         }
         catch (Exception ex)
@@ -124,7 +140,11 @@ public partial class ReplayEditorPage : ContentPage
             _vm.ReleaseThumbnails();
             _vm = null;
         }
-        _input?.Cancel();
+        if (_input is IEditorMediaInput managedInput)
+        {
+            managedInput.Failed -= InputFailed;
+            managedInput.Cancel();
+        }
         // The native snapshot must not run against a disposed player.
         try { _snapshot.Wait(TimeSpan.FromSeconds(2)); }
         catch (AggregateException) { }
@@ -139,12 +159,8 @@ public partial class ReplayEditorPage : ContentPage
         }
         _libVlc?.Dispose();
         _libVlc = null;
-        if (_input is not null)
-        {
-            _input.Failed -= InputFailed;
-            _input.Dispose();
-            _input = null;
-        }
+        _input?.Dispose();
+        _input = null;
         if (_snapshotDirectory is not null)
         {
             try { if (Directory.Exists(_snapshotDirectory)) Directory.Delete(_snapshotDirectory, true); }

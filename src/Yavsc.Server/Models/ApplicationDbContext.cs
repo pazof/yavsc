@@ -74,6 +74,9 @@ namespace Yavsc.Models
                 .Property(command => command.AmountPaid)
                 .HasDefaultValue(0m);
             builder.Entity<NominativeServiceCommand>()
+                .Property(command => command.AttachedFilesString)
+                .HasDefaultValue("");
+            builder.Entity<NominativeServiceCommand>()
                 .Property(command => command.PaymentRevision)
                 .HasDefaultValue(Guid.Empty);
             builder.Entity<NominativeServiceCommand>()
@@ -572,8 +575,5 @@ namespace Yavsc.Models
 
         public DbSet<NominativeServiceCommand> NominativeServiceCommands { get; set; }
 
-        public DbSet<EstimateAttachedFile> EstimateAttachedFiles { get; set; }
-
-        public DbSet<QueryAttachedFile> QueryAttachedFiles { get; set; }
     }
 }

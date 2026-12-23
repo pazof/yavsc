@@ -60,14 +60,13 @@
         <WrapPanel>
             <Button Content="Regarder le direct / replay" Command="{Binding PlayCommand}" Margin="0,0,8,8" />
             <Button Content="Terminer mon direct selectionne" Command="{Binding FinishCommand}" Margin="0,0,8,8" />
-            <Button Content="Relancer la preparation MP4" Command="{Binding RetryReplayCommand}" Margin="0,0,8,8" />
+            <Button Content="Editer la video" Command="{Binding EditVideoCommand}" Margin="0,0,8,8" />
         </WrapPanel>
         <StackPanel Spacing="8" IsVisible="{Binding HasDraftSummary}">
-            <TextBlock Text="Raffinage du replay" FontWeight="SemiBold" />
+            <TextBlock Text="Edition de la video" FontWeight="SemiBold" />
             <TextBlock Text="{Binding DraftSummary}" TextWrapping="Wrap" />
             <WrapPanel>
-                <Button Content="Editer les marques et plages" Command="{Binding EditDraftCommand}" Margin="0,0,8,8" />
-                <Button Content="Publier le brouillon sans modification" Command="{Binding PublishDraftCommand}" Margin="0,0,8,8" />
+                <Button Content="Publier la video editee" Command="{Binding PublishDraftCommand}" Margin="0,0,8,8" />
             </WrapPanel>
             <CheckBox x:Name="ConfirmDeleteOriginals"
                       Content="Je confirme la suppression definitive des originaux et du brouillon (le MP4 publie est conserve)" />

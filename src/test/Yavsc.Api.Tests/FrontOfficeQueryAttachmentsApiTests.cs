@@ -2,40 +2,23 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Yavsc.Api.Test.Fixtures;
 using Yavsc.Helpers;
 using Yavsc.Models;
 using Yavsc.Models.Billing;
-using Yavsc.Models.Blog;
 using Yavsc.Models.Workflow;
 using Yavsc.Tests.Shared;
 
 namespace Yavsc.Api.Test;
 
-/// <summary>
-/// Integration tests for the query (demande) attachment endpoints
-/// (<c>GET/POST/DELETE api/v1/front/query/{queryId}/attachments</c>),
-/// which attach a file from the client's personal storage to their
-/// <c>NominativeServiceCommand</c> **by reference**
-/// (<see cref="QueryAttachedFile"/>).
-///
-/// <para>Coverage mirrors the controller contract: only the client
-/// (the demande's <c>ClientId</c>) may attach or detach, the file must
-/// belong to the caller, and listing is open to both parties
-/// (client/provider) plus admin. A third party is refused.</para>
-/// </summary>
 [Trait("Category", "non-reg")]
 [Collection("Yavsc Api")]
 public sealed class FrontOfficeQueryAttachmentsApiTests : IClassFixture<ApiWebServerFixture>
 {
     private readonly ApiWebServerFixture _fixture;
 
-    public FrontOfficeQueryAttachmentsApiTests(ApiWebServerFixture fixture)
-    {
-        _fixture = fixture;
-    }
+    public FrontOfficeQueryAttachmentsApiTests(ApiWebServerFixture fixture) => _fixture = fixture;
 
     private HttpClient NewClient(string subject = "bob", string scope = "api")
     {
@@ -43,30 +26,18 @@ public sealed class FrontOfficeQueryAttachmentsApiTests : IClassFixture<ApiWebSe
         {
             ServerCertificateCustomValidationCallback = (_, _, _, _) => true
         };
-        var http = new HttpClient(handler)
-        {
-            BaseAddress = new Uri(_fixture.BaseAddress)
-        };
+        var http = new HttpClient(handler) { BaseAddress = new Uri(_fixture.BaseAddress) };
         http.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", TestTokenIssuer.Issue(subject, scope));
         return http;
     }
 
-    /// <summary>
-    /// Seed an Rdv query from bob (client) to alice (provider) and two
-    /// personal <see cref="UploadedFile"/> rows: one owned by bob (the
-    /// client's own file) and one owned by alice (a file that does NOT
-    /// belong to the client, used to assert the ownership guard).
-    /// </summary>
-    private (long queryId, long bobFileId, long aliceFileId) Seed()
+    private long Seed()
     {
         WorkflowHelpers.ConfigureBillingService();
         _fixture.ResetAndSeedActivityGraph();
-
         using var scope = _fixture.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var location = db.Locations.Single(l => l.Address == "1 rue du Test");
-
         var query = new RdvQuery
         {
             ActivityCode = "dev",
@@ -78,179 +49,153 @@ public sealed class FrontOfficeQueryAttachmentsApiTests : IClassFixture<ApiWebSe
             DateCreated = DateTime.UtcNow,
             DateModified = DateTime.UtcNow,
             EventDate = DateTime.UtcNow.AddDays(1),
-            Location = location,
+            Location = db.Locations.Single(location => location.Address == "1 rue du Test"),
             Reason = "Demande de devis",
             Status = QueryStatus.InProgress,
             Description = "Demande en attente",
         };
         db.RdvQueries.Add(query);
         db.SaveChanges();
-
-        var bobFile = new UploadedFile
-        {
-            OwnerId = "bob",
-            Path = "demande-photo.jpg",
-            ContentType = "image/jpeg",
-            Length = 4096,
-        };
-        var aliceFile = new UploadedFile
-        {
-            OwnerId = "alice",
-            Path = "provider-spec.pdf",
-            ContentType = "application/pdf",
-            Length = 1024,
-        };
-        db.UploadedFiles.AddRange(bobFile, aliceFile);
-        db.SaveChanges();
-
-        return (query.Id, bobFile.Id, aliceFile.Id);
+        return query.Id;
     }
 
-    private int CountAttachments(long queryId)
+    private IReadOnlyList<string> AttachedPaths(long queryId)
     {
         using var scope = _fixture.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return db.QueryAttachedFiles.Count(a => a.CommandId == queryId);
+        return db.NominativeServiceCommands.Single(query => query.Id == queryId).AttachedFiles;
     }
 
-    private string AttachUrl(long queryId) =>
+    private static string AttachUrl(long queryId) =>
         $"/api/v1/front/query/{queryId}/attachments?billingCode=Rdv";
 
-    private string DetachUrl(long queryId, long fileId) =>
-        $"/api/v1/front/query/{queryId}/attachments/{fileId}?billingCode=Rdv";
+    private static async Task<HttpResponseMessage> DetachAsync(
+        HttpClient http, long queryId, string path, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, AttachUrl(queryId))
+        {
+            Content = JsonContent.Create(new { path })
+        };
+        return await http.SendAsync(request, ct);
+    }
 
     [Fact]
-    public async Task Client_attaching_own_file_creates_the_link()
+    public async Task Client_attaching_a_path_persists_it_without_a_file_row()
     {
-        var (queryId, bobFileId, _) = Seed();
+        var queryId = Seed();
+        using var http = NewClient();
 
-        using var http = NewClient("bob");
         var response = await http.PostAsJsonAsync(
             AttachUrl(queryId),
-            new { fileId = bobFileId },
+            new { path = "demande-photo.jpg" },
             TestContext.Current.CancellationToken);
-        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
-        Assert.True(response.StatusCode == HttpStatusCode.OK,
-            $"Expected 200, got {(int)response.StatusCode} ({response.StatusCode}): {body}");
-
-        Assert.Equal(1, CountAttachments(queryId));
-
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(["demande-photo.jpg"], AttachedPaths(queryId));
         using var scope = _fixture.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var link = Assert.Single(db.QueryAttachedFiles.Where(a => a.CommandId == queryId));
-        Assert.Equal(bobFileId, link.FileId);
+        Assert.Empty(db.UploadedFiles);
     }
 
     [Fact]
     public async Task Provider_cannot_attach_to_a_query()
     {
-        var (queryId, bobFileId, _) = Seed();
-
-        // alice is the provider of the query; only the client attaches.
+        var queryId = Seed();
         using var http = NewClient("alice");
+
         var response = await http.PostAsJsonAsync(
             AttachUrl(queryId),
-            new { fileId = bobFileId },
+            new { path = "demande-photo.jpg" },
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal(0, CountAttachments(queryId));
+        Assert.Empty(AttachedPaths(queryId));
     }
 
     [Fact]
-    public async Task Client_cannot_attach_a_file_they_do_not_own()
+    public async Task Client_cannot_attach_a_path_that_escapes_their_root()
     {
-        var (queryId, _, aliceFileId) = Seed();
+        var queryId = Seed();
+        using var http = NewClient();
 
-        // bob is the client, but the file belongs to alice.
-        using var http = NewClient("bob");
         var response = await http.PostAsJsonAsync(
             AttachUrl(queryId),
-            new { fileId = aliceFileId },
+            new { path = "../alice/provider.pdf" },
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal(0, CountAttachments(queryId));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(AttachedPaths(queryId));
     }
 
     [Fact]
-    public async Task Client_detaches_a_file()
+    public async Task Client_detaches_a_path()
     {
-        var (queryId, bobFileId, _) = Seed();
-
-        using var http = NewClient("bob");
+        var queryId = Seed();
+        using var http = NewClient();
         await http.PostAsJsonAsync(
             AttachUrl(queryId),
-            new { fileId = bobFileId },
+            new { path = "demande-photo.jpg" },
             TestContext.Current.CancellationToken);
-        Assert.Equal(1, CountAttachments(queryId));
 
-        var response = await http.DeleteAsync(
-            DetachUrl(queryId, bobFileId),
-            TestContext.Current.CancellationToken);
+        var response = await DetachAsync(
+            http, queryId, "demande-photo.jpg", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(0, CountAttachments(queryId));
+        Assert.Empty(AttachedPaths(queryId));
     }
 
     [Fact]
     public async Task Provider_cannot_detach()
     {
-        var (queryId, bobFileId, _) = Seed();
-
-        using var bob = NewClient("bob");
+        var queryId = Seed();
+        using var bob = NewClient();
         await bob.PostAsJsonAsync(
             AttachUrl(queryId),
-            new { fileId = bobFileId },
+            new { path = "demande-photo.jpg" },
             TestContext.Current.CancellationToken);
-
         using var alice = NewClient("alice");
-        var response = await alice.DeleteAsync(
-            DetachUrl(queryId, bobFileId),
-            TestContext.Current.CancellationToken);
+
+        var response = await DetachAsync(
+            alice, queryId, "demande-photo.jpg", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal(1, CountAttachments(queryId));
+        Assert.Equal(["demande-photo.jpg"], AttachedPaths(queryId));
     }
 
     [Fact]
-    public async Task Provider_lists_attachments_as_a_party()
+    public async Task Parties_can_list_path_attachments_without_file_ids()
     {
-        var (queryId, bobFileId, _) = Seed();
-
-        using var bob = NewClient("bob");
+        var queryId = Seed();
+        using var bob = NewClient();
         await bob.PostAsJsonAsync(
             AttachUrl(queryId),
-            new { fileId = bobFileId },
+            new { path = "demande-photo.jpg" },
             TestContext.Current.CancellationToken);
 
-        // alice is the provider: a party, may list.
-        using var alice = NewClient("alice");
-        var response = await alice.GetAsync(AttachUrl(queryId), TestContext.Current.CancellationToken);
-        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        Assert.True(response.StatusCode == HttpStatusCode.OK,
-            $"Expected 200, got {(int)response.StatusCode} ({response.StatusCode}): {body}");
-
-        using var doc = JsonDocument.Parse(body);
-        var item = Assert.Single(doc.RootElement.EnumerateArray());
-        Assert.Equal(bobFileId, item.GetProperty("fileId").GetInt64());
-        Assert.Equal("bob", item.GetProperty("ownerId").GetString());
+        foreach (var subject in new[] { "bob", "alice" })
+        {
+            using var http = NewClient(subject);
+            var response = await http.GetAsync(AttachUrl(queryId), TestContext.Current.CancellationToken);
+            var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var doc = JsonDocument.Parse(body);
+            var item = Assert.Single(doc.RootElement.EnumerateArray());
+            Assert.Equal("demande-photo.jpg", item.GetProperty("path").GetString());
+            Assert.Equal("bob", item.GetProperty("ownerId").GetString());
+            Assert.Equal("bob", item.GetProperty("ownerName").GetString());
+            Assert.False(item.TryGetProperty("fileId", out _));
+        }
     }
 
     [Fact]
     public async Task Third_party_cannot_list_attachments()
     {
-        var (queryId, bobFileId, _) = Seed();
-
-        using var bob = NewClient("bob");
-        await bob.PostAsJsonAsync(
-            AttachUrl(queryId),
-            new { fileId = bobFileId },
-            TestContext.Current.CancellationToken);
-
+        var queryId = Seed();
         using var carol = NewClient("carol");
-        var response = await carol.GetAsync(AttachUrl(queryId), TestContext.Current.CancellationToken);
+
+        var response = await carol.GetAsync(
+            AttachUrl(queryId),
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }

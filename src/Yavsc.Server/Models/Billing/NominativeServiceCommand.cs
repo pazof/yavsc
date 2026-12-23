@@ -137,6 +137,17 @@ namespace Yavsc.Models.Billing
             ? new PaymentSummary(AmountDue.Value, AmountPaid)
             : null;
 
+        [NotMapped]
+        public List<string> AttachedFiles { get; set; } = new();
+
+        public string AttachedFilesString
+        {
+            get => string.Join(":", AttachedFiles);
+            set => AttachedFiles = string.IsNullOrEmpty(value)
+                ? new List<string>()
+                : value.Split(':', StringSplitOptions.RemoveEmptyEntries).ToList();
+        }
+
         public void SetPaymentAmounts(decimal amountDue, decimal amountPaid)
         {
             if (InvoiceEstimateId.HasValue && AmountDue != amountDue)

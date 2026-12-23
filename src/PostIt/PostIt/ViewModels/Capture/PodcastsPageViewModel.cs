@@ -24,6 +24,7 @@ namespace PostIt.ViewModels;
 
 public partial class PodcastsPageViewModel : ViewModelBase
 {
+    public const string DefaultLiveTitle = Settings.PodcastDefaultTitleFallback;
     private readonly PodcastApiClient _client;
     private readonly YavscApiClient _api;
     private readonly SessionStatusViewModel _session;
@@ -137,6 +138,7 @@ public partial class PodcastsPageViewModel : ViewModelBase
     public ObservableCollection<CaptureDevice> Cameras { get; } = new();
     public ObservableCollection<CaptureDevice> Microphones { get; } = new();
     public bool CanBroadcast => Platform.CreatePodcastCaptureAsync is not null
+        || Platform.CreateAudioPodcastCaptureAsync is not null
         || (!OperatingSystem.IsAndroid() && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()));
 
 
@@ -149,7 +151,8 @@ public partial class PodcastsPageViewModel : ViewModelBase
             UpdateCommands();
             if (!_restoringPreferences)
             {
-                _api.Settings.PodcastDefaultTitle = value;
+                _api.Settings.PodcastDefaultTitle =
+                    string.IsNullOrWhiteSpace(value) ? DefaultLiveTitle : value.Trim();
                 SavePreferences();
             }
         }
@@ -183,12 +186,12 @@ public partial class PodcastsPageViewModel : ViewModelBase
             var lines = new List<string>();
             lines.Add(p.Draft switch
             {
-                null => "Brouillon : non disponible.",
-                { State: PodcastDraftState.Preparing } => "Brouillon : preparation de la source en cours.",
-                { State: PodcastDraftState.Failed } d => $"Brouillon en echec : {d.Error}",
+                null => "Source d'edition : non initialisee.",
+                { State: PodcastDraftState.Preparing } => "Source d'edition : preparation en cours.",
+                { State: PodcastDraftState.Failed } d => $"Edition en echec : {d.Error}",
                 { State: PodcastDraftState.Publishing } d => $"Publication de la revision {d.Revision} en cours.",
                 { PublishedRevision: { } published } d when published == d.Revision => $"Revision {d.Revision} publiee.",
-                var d => $"Brouillon pret (revision {d.Revision}, {d.RemovedRanges.Count} plage(s) supprimee(s)), non publie."
+                var d => $"Edition prete (revision {d.Revision}, {d.RemovedRanges.Count} plage(s) supprimee(s)), non publiee."
             });
             if (p.OriginalsDeleted) lines.Add("Originaux supprimes : seul le MP4 publie reste disponible.");
             else if (p.OriginalsExpireAt is { } expiry)
@@ -292,9 +295,8 @@ public partial class PodcastsPageViewModel : ViewModelBase
     public IAsyncRelayCommand PlayCommand { get; }
     public IAsyncRelayCommand FinishCommand { get; }
     public IAsyncRelayCommand DeleteCommand { get; }
-    public IAsyncRelayCommand RetryReplayCommand { get; }
+    public IAsyncRelayCommand EditVideoCommand { get; }
     public IAsyncRelayCommand PublishDraftCommand { get; }
-    public IAsyncRelayCommand EditDraftCommand { get; }
     public IAsyncRelayCommand DeleteOriginalsCommand { get; }
     public IAsyncRelayCommand ActivateObsCommand { get; }
     public IAsyncRelayCommand DeactivateObsCommand { get; }
@@ -326,9 +328,11 @@ public partial class PodcastsPageViewModel : ViewModelBase
         StopPreviewCommand = new AsyncRelayCommand(() => StopPreviewAsync(), () => IsPreviewing && !IsBusy);
         StartCommand = new AsyncRelayCommand(StartAsync,
             () => CanBroadcast && !IsBroadcasting && !IsBusy && _session.IsLoggedIn
-                && (AudioOnly ? SelectedMicrophone is { Value.Length: > 0 } : SelectedCamera is not null)
-                && !string.IsNullOrWhiteSpace(Title)
-                && (SelectedPodcast == null || SelectedPodcast is { State: PodcastState.Planned } p && p.OwnerId == _ownerId));
+                && ((AudioOnly || SelectedCamera is null)
+                    ? SelectedMicrophone is { Value.Length: > 0 }
+                    : SelectedCamera is not null)
+                && SelectedPodcast is not { State: PodcastState.Live or PodcastState.Interrupted }
+                && (SelectedPodcast is not { State: PodcastState.Planned } p || p.OwnerId == _ownerId));
         PrepareCommand = new AsyncRelayCommand(() => SavePlanAsync(false),
             () => !IsBusy && !IsBroadcasting && _session.IsLoggedIn && !string.IsNullOrWhiteSpace(Title));
         UpdatePlanCommand = new AsyncRelayCommand(() => SavePlanAsync(true),
@@ -339,26 +343,29 @@ public partial class PodcastsPageViewModel : ViewModelBase
             Title = _api.Settings.PodcastDefaultTitle;
         }, () => !IsBusy && !IsBroadcasting);
         StopCommand = new AsyncRelayCommand(StopAsync, () => IsBroadcasting && !IsBusy);
-        PlayCommand = new AsyncRelayCommand(PlayAsync, () => SelectedPodcast is { SegmentCount: > 0 } && !IsBroadcasting && !IsBusy);
+        PlayCommand = new AsyncRelayCommand(PlayAsync,
+            () => SelectedPodcast is { } podcast
+                && (podcast.SegmentCount > 0
+                    || podcast.Replay?.State == PodcastReplayState.Ready)
+                && !IsBroadcasting && !IsBusy);
         FinishCommand = new AsyncRelayCommand(FinishAsync,
             () => SelectedPodcast is { State: PodcastState.Live or PodcastState.Interrupted } p
                 && p.OwnerId == _ownerId && !IsBroadcasting && !IsBusy);
         DeleteCommand = new AsyncRelayCommand(DeleteAsync,
             () => SelectedPodcast is { State: not PodcastState.Live } p
                 && p.OwnerId == _ownerId && !IsBroadcasting && !IsBusy);
-        RetryReplayCommand = new AsyncRelayCommand(RetryReplayAsync,
-            () => SelectedPodcast is { State: PodcastState.Completed, Replay.State: PodcastReplayState.Failed } p
-                && p.OwnerId == _ownerId && !IsBroadcasting && !IsBusy);
+        EditVideoCommand = new AsyncRelayCommand(EditVideoAsync,
+            () => CanEditVideo() && !IsBroadcasting && !IsBusy);
         PublishDraftCommand = new AsyncRelayCommand(PublishDraftAsync,
             () => SelectedPodcast is { RefineReplay: true, Draft: { State: PodcastDraftState.Ready } d } p
                 && d.PublishedRevision != d.Revision && p.OwnerId == _ownerId && !IsBroadcasting && !IsBusy);
-        EditDraftCommand = new AsyncRelayCommand(EditDraftAsync,
-            () => SelectedPodcast is { RefineReplay: true, OriginalsDeleted: false, Draft: { State: PodcastDraftState.Ready, SourceBytes: > 0 } } p
-                && p.OwnerId == _ownerId && !IsBroadcasting && !IsBusy);
         DeleteOriginalsCommand = new AsyncRelayCommand(DeleteOriginalsAsync,
             () => SelectedPodcast is { RefineReplay: true, OriginalsDeleted: false, Replay.State: PodcastReplayState.Ready } p
                 && p.OwnerId == _ownerId && !IsBroadcasting && !IsBusy);
-        _title = _api.Settings.PodcastDefaultTitle;
+        _title = string.IsNullOrWhiteSpace(_api.Settings.PodcastDefaultTitle)
+            ? DefaultLiveTitle
+            : _api.Settings.PodcastDefaultTitle.Trim();
+        _api.Settings.PodcastDefaultTitle = _title;
         _keepScreenOnDuringCapture = _api.Settings.PodcastKeepScreenOn;
         _blurPodcastBackground = _api.Settings.PodcastBlurBackground;
         _restoringPreferences = true;
@@ -423,9 +430,8 @@ public partial class PodcastsPageViewModel : ViewModelBase
         PlayCommand.NotifyCanExecuteChanged();
         FinishCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
-        RetryReplayCommand.NotifyCanExecuteChanged();
+        EditVideoCommand.NotifyCanExecuteChanged();
         PublishDraftCommand.NotifyCanExecuteChanged();
-        EditDraftCommand.NotifyCanExecuteChanged();
         DeleteOriginalsCommand.NotifyCanExecuteChanged();
         ActivateObsCommand.NotifyCanExecuteChanged();
         DeactivateObsCommand.NotifyCanExecuteChanged();
@@ -707,16 +713,31 @@ public partial class PodcastsPageViewModel : ViewModelBase
                 throw new InvalidOperationException("Impossible de liberer la camera de previsualisation.");
             _pageCancellation.Token.ThrowIfCancellationRequested();
             var camera = SelectedCamera?.Value;
-            if (!AudioOnly && camera is null) throw new InvalidOperationException("Choisissez une camera.");
+            var audioOnly = AudioOnly || camera is null;
+            if (audioOnly != AudioOnly) AudioOnly = true;
+            var title = string.IsNullOrWhiteSpace(Title)
+                ? (_api.Settings.PodcastDefaultTitle is { } saved && !string.IsNullOrWhiteSpace(saved)
+                    ? saved.Trim()
+                    : DefaultLiveTitle)
+                : Title.Trim();
+            if (Title != title)
+                Title = title;
+            _api.Settings.PodcastDefaultTitle = title;
+            SavePreferences();
+            Guid? plannedId = SelectedPodcast is { State: PodcastState.Planned } planned &&
+                planned.OwnerId == _ownerId
+                    ? planned.Id
+                    : null;
+            if (!plannedId.HasValue) SelectedPodcast = null;
             var request = new CreatePodcastRequest
             {
-                Title = Title, RefineReplay = RefineReplay,
-                RetentionDays = ValidRetentionDays(), AudioOnly = AudioOnly
+                Title = title, RefineReplay = RefineReplay,
+                RetentionDays = ValidRetentionDays(), AudioOnly = audioOnly
             };
             var microphone = string.IsNullOrWhiteSpace(SelectedMicrophone?.Value) ? null : SelectedMicrophone.Value;
-            if (!AudioOnly && Platform.RequestPodcastPermissionsAsync is { } requestPermissions)
+            if (!audioOnly && Platform.RequestPodcastPermissionsAsync is { } requestPermissions)
                 await requestPermissions(microphone, _pageCancellation.Token);
-            if (AudioOnly)
+            if (audioOnly)
             {
                 if (microphone is null) throw new InvalidOperationException("Choisissez un microphone.");
                 _audioAvatarPath = await PrepareAudioAvatarAsync(_pageCancellation.Token);
@@ -724,9 +745,9 @@ public partial class PodcastsPageViewModel : ViewModelBase
                 _broadcaster = captureFactory is { } createAudioCapture
                     ? await PodcastBroadcaster.StartAsync(_client, request,
                         (directory, ct) => createAudioCapture(_audioAvatarPath, microphone, directory, ct),
-                        _pageCancellation.Token, SelectedPodcast?.Id)
+                        _pageCancellation.Token, plannedId)
                     : await PodcastBroadcaster.StartAudioAsync(
-                        _client, request, _audioAvatarPath, microphone, _pageCancellation.Token, SelectedPodcast?.Id);
+                        _client, request, _audioAvatarPath, microphone, _pageCancellation.Token, plannedId);
             }
             else
             {
@@ -737,9 +758,9 @@ public partial class PodcastsPageViewModel : ViewModelBase
                 _broadcaster = captureFactory is { } createCapture
                     ? await PodcastBroadcaster.StartAsync(_client, request,
                         (directory, ct) => createCapture(camera!, microphone, directory, ct),
-                        _pageCancellation.Token, SelectedPodcast?.Id)
+                        _pageCancellation.Token, plannedId)
                     : await PodcastBroadcaster.StartAsync(
-                        _client, request, camera!, microphone, _pageCancellation.Token, SelectedPodcast?.Id);
+                        _client, request, camera!, microphone, _pageCancellation.Token, plannedId);
             }
             _broadcaster.Progress += OnProgress;
             CapturePreview = _broadcaster.Preview;
@@ -893,17 +914,56 @@ public partial class PodcastsPageViewModel : ViewModelBase
         finally { IsBusy = false; }
     }
 
-    private async Task RetryReplayAsync()
+    private async Task EditVideoAsync()
     {
+        var podcast = SelectedPodcast ?? throw new InvalidOperationException("Selectionnez un podcast.");
+        if (podcast.Draft is { State: PodcastDraftState.Ready, SourceBytes: > 0 }
+            && !podcast.OriginalsDeleted)
+        {
+            await OpenVideoEditorAsync(podcast);
+            return;
+        }
+
+        PodcastResponse initialized;
         IsBusy = true;
         try
         {
-            var podcast = SelectedPodcast ?? throw new InvalidOperationException("Selectionnez un podcast.");
-            await _client.RetryReplayAsync(podcast.Id);
-            await RefreshAsync();
+            initialized = await _client.InitializeEditorAsync(podcast.Id, _pageCancellation.Token);
+            SelectedPodcast = initialized;
+            Status = initialized.Draft is { State: PodcastDraftState.Ready, SourceBytes: > 0 }
+                ? "Source video prete : vous pouvez ouvrir l'editeur."
+                : "Preparation de la source video demandee. L'edition sera disponible quand elle sera prete.";
         }
-        catch (Exception ex) { Status = $"Relance du MP4 impossible : {ex.Message}"; }
-        finally { IsBusy = false; }
+        catch (Exception ex)
+        {
+            Status = $"Ouverture de l'edition video impossible : {ex.Message}";
+            return;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        if (initialized.Draft is { State: PodcastDraftState.Ready, SourceBytes: > 0 }
+            && !initialized.OriginalsDeleted)
+            await OpenVideoEditorAsync(initialized);
+    }
+
+    private bool CanEditVideo() => CanEditVideo(SelectedPodcast, _ownerId);
+
+    internal static bool CanEditVideo(PodcastResponse? podcast, string? ownerId)
+    {
+        if (podcast is null
+            || podcast.OwnerId != ownerId
+            || podcast.State is PodcastState.Planned or PodcastState.Live)
+            return false;
+        if (podcast.Draft is { State: PodcastDraftState.Preparing or PodcastDraftState.Publishing })
+            return false;
+        if (podcast.Draft is { State: PodcastDraftState.Ready, SourceBytes: > 0 }
+            && !podcast.OriginalsDeleted)
+            return true;
+        return podcast.SegmentCount > 0
+            || podcast.Replay is { State: PodcastReplayState.Ready, Bytes: > 0 };
     }
 
     private async Task PublishDraftAsync()
@@ -921,15 +981,17 @@ public partial class PodcastsPageViewModel : ViewModelBase
         finally { IsBusy = false; }
     }
 
-    private async Task EditDraftAsync()
+    private async Task OpenVideoEditorAsync(PodcastResponse podcast)
     {
         try
         {
-            var podcast = SelectedPodcast ?? throw new InvalidOperationException("Selectionnez un podcast.");
             var app = Application.Current as App ?? throw new InvalidOperationException("Application indisponible.");
-            await app.PushPageAsync(new ReplayEditorPageViewModel(_client, podcast));
+            await app.PushPageAsync(new PodcastVideoEditorViewModel(_client, podcast));
         }
-        catch (Exception ex) { Status = $"Ouverture de l'editeur impossible : {ex.Message}"; }
+        catch (Exception ex)
+        {
+            Status = $"Ouverture de l'editeur impossible : {ex.Message}";
+        }
     }
 
     private async Task DeleteOriginalsAsync()

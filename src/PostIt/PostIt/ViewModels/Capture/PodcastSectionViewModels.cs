@@ -42,10 +42,11 @@ public sealed class PodcastPreparationViewModel(PodcastsPageViewModel owner) : P
 
 public sealed class PodcastLiveViewModel(PodcastsPageViewModel owner) : PodcastSectionViewModel(owner)
 {
+    public string Title { get => Owner.Title; set => Owner.Title = value; }
     public bool IsBroadcasting => Owner.IsBroadcasting;
     public bool IsCapturing => Owner.IsCapturing;
     public bool HasCapturePreview => Owner.HasCapturePreview;
-    public bool AudioOnly => Owner.AudioOnly;
+    public bool AudioOnly { get => Owner.AudioOnly; set => Owner.AudioOnly = value; }
     public string OwnerDisplayName => Owner.OwnerDisplayName;
     public string OwnerAvatarUrl => Owner.OwnerAvatarUrl;
     public bool CanBroadcast => Owner.CanBroadcast;
@@ -84,8 +85,7 @@ public sealed class PodcastReplaysViewModel(PodcastsPageViewModel owner) : Podca
     public IAsyncRelayCommand PlayCommand => Owner.PlayCommand;
     public IAsyncRelayCommand FinishCommand => Owner.FinishCommand;
     public IAsyncRelayCommand DeleteCommand => Owner.DeleteCommand;
-    public IAsyncRelayCommand RetryReplayCommand => Owner.RetryReplayCommand;
+    public IAsyncRelayCommand EditVideoCommand => Owner.EditVideoCommand;
     public IAsyncRelayCommand PublishDraftCommand => Owner.PublishDraftCommand;
-    public IAsyncRelayCommand EditDraftCommand => Owner.EditDraftCommand;
     public IAsyncRelayCommand DeleteOriginalsCommand => Owner.DeleteOriginalsCommand;
 }

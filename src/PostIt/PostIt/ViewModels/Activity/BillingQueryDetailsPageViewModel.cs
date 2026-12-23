@@ -57,7 +57,7 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
-    /// <summary>Pièces jointes rattachées à la demande (par référence).</summary>
+    /// <summary>Pièces jointes rattachées à la demande par chemin relatif.</summary>
     [ObservableProperty]
     public partial ObservableCollection<AttachmentDto> Attachments { get; set; } = new();
 
@@ -177,7 +177,7 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase
 
     /// <summary>
     /// Ouvre la page « My Files » en mode sélecteur ; le fichier choisi
-    /// est rattaché à la demande par référence via
+    /// est rattaché à la demande par son chemin via
     /// <c>POST front/query/{id}/attachments</c>. Réservé au client
     /// (<see cref="CanAttach"/>).
     /// </summary>
@@ -194,11 +194,11 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase
 
         var billingCode = BillingCode;
         var queryId = Id;
-        var picker = new MyFilesViewModel(_fsClient, async fileId =>
+        var picker = new MyFilesViewModel(_fsClient, async filePath =>
         {
             try
             {
-                await _frontClient.AttachQueryFileAsync(billingCode, queryId, fileId).ConfigureAwait(true);
+                await _frontClient.AttachQueryFileAsync(billingCode, queryId, filePath).ConfigureAwait(true);
                 await LoadQueryAttachmentsAsync().ConfigureAwait(true);
                 NotificationService.Instance.PostInfo("Pièce jointe ajoutée à la demande.");
             }
@@ -218,7 +218,11 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase
         IsBusy = true;
         try
         {
-            await _frontClient.DetachQueryFileAsync(BillingCode, Id, attachment.FileId).ConfigureAwait(true);
+            await _frontClient.DetachQueryFileAsync(
+                    BillingCode,
+                    Id,
+                    attachment.Path ?? throw new InvalidOperationException("Chemin de fichier indisponible."))
+                .ConfigureAwait(true);
             Attachments.Remove(attachment);
             NotificationService.Instance.PostInfo("Pièce jointe détachée de la demande.");
         }
@@ -239,8 +243,13 @@ public partial class BillingQueryDetailsPageViewModel : ViewModelBase
         IsBusy = true;
         try
         {
-            var bytes = await _fsClient.DownloadFileAsync(attachment.FileId).ConfigureAwait(true);
-            var name = System.IO.Path.GetFileName(attachment.Path ?? "file");
+            var path = attachment.Path ?? throw new InvalidOperationException("Chemin de fichier indisponible.");
+            var bytes = await _fsClient.DownloadFileAsync(
+                    attachment.OwnerName
+                        ?? throw new InvalidOperationException("Proprietaire du fichier indisponible."),
+                    path)
+                .ConfigureAwait(true);
+            var name = System.IO.Path.GetFileName(path);
             var saved = await FileSaveHelpers.SaveAsync(name, "bin", bytes).ConfigureAwait(true);
             NotificationService.Instance.PostInfo(saved ? "Fichier enregistré." : "Téléchargement annulé.");
         }

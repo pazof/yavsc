@@ -48,8 +48,10 @@ public partial class Settings : ViewModelBase
     [ObservableProperty]
     public partial string ProviderOngoingRequestsSortOption { get; set; } = string.Empty;
 
+    public const string PodcastDefaultTitleFallback = "Direct";
+
     [ObservableProperty]
-    public partial string PodcastDefaultTitle { get; set; } = string.Empty;
+    public partial string PodcastDefaultTitle { get; set; } = PodcastDefaultTitleFallback;
     [ObservableProperty]
     public partial CaptureDevice[] PodcastCameras { get; set; } = [];
     [ObservableProperty]
@@ -434,7 +436,9 @@ public partial class Settings : ViewModelBase
                     : this.ApiUrl;
                 this.SearchText = settings.SearchText ?? string.Empty;
                 this.ProviderOngoingRequestsSortOption = settings.ProviderOngoingRequestsSortOption ?? string.Empty;
-                PodcastDefaultTitle = settings.PodcastDefaultTitle ?? string.Empty;
+                PodcastDefaultTitle = string.IsNullOrWhiteSpace(settings.PodcastDefaultTitle)
+                    ? PodcastDefaultTitleFallback
+                    : settings.PodcastDefaultTitle;
                 PodcastCameras = settings.PodcastCameras ?? [];
                 PodcastMicrophones = settings.PodcastMicrophones ?? [];
                 PodcastCameraId = settings.PodcastCameraId;

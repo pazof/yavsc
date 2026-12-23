@@ -125,27 +125,28 @@ public sealed class EstimateApiClient
     }
 
     /// <summary>
-    /// Attache un fichier de l'espace perso du fournisseur au devis
-    /// <paramref name="id"/> par référence (<c>POST estimate/{id}/attachments</c>).
+    /// Attache au devis <paramref name="id"/> un fichier de l'espace perso
+    /// du fournisseur par son chemin relatif.
     /// Réservé au fournisseur côté serveur.
     /// </summary>
-    public Task AttachFileAsync(long id, long fileId, CancellationToken ct = default)
+    public Task AttachFileAsync(long id, string path, CancellationToken ct = default)
     {
         if (id <= 0) throw new ArgumentOutOfRangeException(nameof(id));
-        if (fileId <= 0) throw new ArgumentOutOfRangeException(nameof(fileId));
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Path is required.", nameof(path));
         return _api.CallAsync(HttpMethod.Post, Absolute($"{PathPrefix}/{id}/attachments"),
-            body: new { fileId }, ct: ct);
+            body: new { path }, ct: ct);
     }
 
     /// <summary>
     /// Détache un fichier du devis <paramref name="id"/>
-    /// (<c>DELETE estimate/{id}/attachments/{fileId}</c>). Réservé au fournisseur.
+    /// (<c>DELETE estimate/{id}/attachments</c>). Réservé au fournisseur.
     /// </summary>
-    public Task DetachFileAsync(long id, long fileId, CancellationToken ct = default)
+    public Task DetachFileAsync(long id, string path, CancellationToken ct = default)
     {
         if (id <= 0) throw new ArgumentOutOfRangeException(nameof(id));
-        if (fileId <= 0) throw new ArgumentOutOfRangeException(nameof(fileId));
-        return _api.CallAsync(HttpMethod.Delete, Absolute($"{PathPrefix}/{id}/attachments/{fileId}"), ct: ct);
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Path is required.", nameof(path));
+        return _api.CallAsync(HttpMethod.Delete, Absolute($"{PathPrefix}/{id}/attachments"),
+            body: new { path }, ct: ct);
     }
 
     private string Absolute(string relativePath) => new Uri(ResolveBusinessBaseAddress(), relativePath).ToString();

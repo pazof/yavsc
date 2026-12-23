@@ -13,6 +13,37 @@ namespace PostIt.Tests;
 [Collection(AvaloniaUiCollection.Name)]
 public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
 {
+    [Fact]
+    public void Any_owned_ended_podcast_with_media_can_open_or_initialize_video_editing()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var podcast = new PodcastResponse(
+            Guid.NewGuid(), "Direct audio", "alice", "Alice",
+            now, now, PodcastState.Completed, 1, 188, 2)
+        {
+            AudioOnly = true
+        };
+
+        Assert.True(PodcastsPageViewModel.CanEditVideo(podcast, "alice"));
+        Assert.False(PodcastsPageViewModel.CanEditVideo(podcast, "bob"));
+        Assert.False(PodcastsPageViewModel.CanEditVideo(
+            podcast with { Draft = new(PodcastDraftState.Preparing, 0, [], []) }, "alice"));
+        Assert.True(PodcastsPageViewModel.CanEditVideo(
+            podcast with { Draft = new(PodcastDraftState.Failed, 0, [], []) }, "alice"));
+        Assert.True(PodcastsPageViewModel.CanEditVideo(podcast with
+        {
+            SegmentCount = 0,
+            Draft = new(PodcastDraftState.Ready, 0, [], [], 128)
+        }, "alice"));
+        Assert.True(PodcastsPageViewModel.CanEditVideo(podcast with
+        {
+            SegmentCount = 0,
+            Replay = new(PodcastReplayState.Ready, 4096)
+        }, "alice"));
+        Assert.False(PodcastsPageViewModel.CanEditVideo(
+            podcast with { SegmentCount = 0, Replay = null }, "alice"));
+    }
+
     [Theory]
     [InlineData("default", "pulse://default")]
     [InlineData("pulse://alsa_input.test.analog-stereo", "pulse://alsa_input.test.analog-stereo")]
@@ -24,7 +55,7 @@ public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
     }
 
     [Fact]
-    public Task Audio_only_broadcast_needs_only_a_microphone_and_no_camera_preview()
+    public Task A_microphone_without_a_camera_enables_the_start_command()
         => ui.RunAsync(async () =>
     {
         var path = Path.Combine(Path.GetTempPath(), $"postit-audio-live-{Guid.NewGuid():N}");
@@ -41,7 +72,7 @@ public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
             var vm = new PodcastsPageViewModel(
                 new PodcastApiClient(new Transport(), () => "https://api.example/"), api, session)
             {
-                AudioOnly = true, Title = "Emission audio"
+                Title = "Emission audio"
             };
             vm.DetectDevicesCommand.Execute(null);
             vm.SelectedCamera = null;
@@ -49,7 +80,7 @@ public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
 
             Assert.True(vm.StartCommand.CanExecute(null));
             Assert.False(vm.PreviewCommand.CanExecute(null));
-            Assert.False(vm.SupportsPodcastBackgroundBlur);
+            Assert.False(vm.AudioOnly);
         }
         finally
         {
@@ -102,7 +133,7 @@ public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
             vm.KeepScreenOnDuringCapture = true;
             Assert.False(Platform.ScreenAwake.IsRequested);
             Assert.True(vm.PreviewCommand.CanExecute(null));
-            Assert.False(vm.StartCommand.CanExecute(null));
+            Assert.True(vm.StartCommand.CanExecute(null));
             await vm.PreviewCommand.ExecuteAsync(null);
             Assert.True(vm.IsPreviewing);
             Assert.True(Platform.ScreenAwake.IsRequested);
@@ -152,6 +183,62 @@ public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
             if (vm is not null) await vm.DeactivateAsync();
             Platform.GetPodcastCaptureDevices = previousDevices;
             Platform.CreatePodcastPreviewAsync = previousPreview;
+            Platform.CreatePodcastCaptureAsync = previousCapture;
+            Platform.RequestPodcastPermissionsAsync = previousPermissions;
+            File.Delete(path);
+            File.Delete(path + ".settings");
+        }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task Live_control_starts_an_immediate_broadcast_with_the_persisted_default_title()
+        => ui.RunAsync(async () =>
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"postit-immediate-live-{Guid.NewGuid():N}");
+        var previousDevices = Platform.GetPodcastCaptureDevices;
+        var previousCapture = Platform.CreatePodcastCaptureAsync;
+        var previousPermissions = Platform.RequestPodcastPermissionsAsync;
+        var store = new TokenStore(path);
+        store.Save(new RefreshTokenRecord("access", "refresh", DateTimeOffset.UtcNow.AddHours(1)));
+        var settings = new Settings(path + ".settings");
+        await using var api = new YavscApiClient(settings, store);
+        settings.PodcastDefaultTitle = Settings.PodcastDefaultTitleFallback;
+        await using var transport = new Transport();
+        PodcastsPageViewModel? vm = null;
+        try
+        {
+            Platform.GetPodcastCaptureDevices = () =>
+                new([new("Camera", "camera")], [new("Mic", "microphone")]);
+            Platform.RequestPodcastPermissionsAsync = (_, _) => Task.CompletedTask;
+            Platform.CreatePodcastCaptureAsync = (_, _, directory, _) =>
+                Task.FromResult<IPodcastCapture>(new FakeCapture(directory, new Border()));
+            var session = new SessionStatusViewModel { Api = api };
+            session.Refresh();
+            Assert.Equal(Settings.PodcastDefaultTitleFallback, settings.PodcastDefaultTitle);
+            vm = new PodcastsPageViewModel(
+                new PodcastApiClient(transport, () => "https://api.example/"), api, session);
+            Assert.Equal(Settings.PodcastDefaultTitleFallback, vm.Live.Title);
+            vm.DetectDevicesCommand.Execute(null);
+            Assert.Null(vm.SelectedPodcast);
+            Assert.Equal(Settings.PodcastDefaultTitleFallback, vm.Live.Title);
+            var livePage = new PostIt.Views.Video.PodcastLivePage { DataContext = vm.Live };
+            Assert.Equal(Settings.PodcastDefaultTitleFallback,
+                livePage.FindControl<TextBox>("LiveTitle")!.Text);
+            Assert.True(vm.StartCommand.CanExecute(null));
+
+            await vm.StartCommand.ExecuteAsync(null);
+
+            Assert.True(vm.IsBroadcasting);
+            Assert.Equal(1, transport.CreateCount);
+            Assert.Equal(Settings.PodcastDefaultTitleFallback, transport.Created?.Title);
+            Assert.Equal(Settings.PodcastDefaultTitleFallback, api.Settings.PodcastDefaultTitle);
+            Assert.Null(transport.StartedId);
+            await vm.StopAsync();
+        }
+        finally
+        {
+            if (vm?.IsBroadcasting == true) await vm.StopAsync();
+            Platform.GetPodcastCaptureDevices = previousDevices;
             Platform.CreatePodcastCaptureAsync = previousCapture;
             Platform.RequestPodcastPermissionsAsync = previousPermissions;
             File.Delete(path);
@@ -449,6 +536,7 @@ public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
         public List<string> Events { get; } = [];
         public bool FailUpload { get; init; }
         public int CreateCount { get; private set; }
+        public CreatePodcastRequest? Created { get; private set; }
         public Guid PodcastId => _podcast.Id;
         public Guid? StartedId { get; private set; }
         public TaskCompletionSource FirstUpload { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -457,7 +545,11 @@ public sealed class PodcastBroadcasterTests(AvaloniaUiFixture ui)
             if (path.EndsWith("/complete", StringComparison.Ordinal)) Events.Add("complete");
             else if (path.EndsWith("/start", StringComparison.Ordinal))
                 StartedId = Guid.Parse(new Uri(path).Segments[^2].TrimEnd('/'));
-            else CreateCount++;
+            else
+            {
+                CreateCount++;
+                Created = body as CreatePodcastRequest;
+            }
             return Task.FromResult((T)(object)_podcast);
         }
         public Task<T> CallAsync<T>(HttpMethod method, string path, Func<HttpContent> contentFactory, CancellationToken ct = default)

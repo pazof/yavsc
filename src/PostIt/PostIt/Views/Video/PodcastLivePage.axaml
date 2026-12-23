@@ -24,6 +24,10 @@
         </Border>
         <StackPanel Spacing="8" IsVisible="{Binding CanBroadcast}" IsEnabled="{Binding !IsBroadcasting}">
             <TextBlock Text="Direct depuis cet appareil" FontWeight="SemiBold" />
+            <TextBlock Text="Titre du direct" />
+            <TextBox x:Name="LiveTitle" Text="{Binding Title, Mode=TwoWay}" />
+            <CheckBox Content="Direct audio uniquement (micro sans camera)"
+                      IsChecked="{Binding AudioOnly, Mode=TwoWay}" />
             <Button Content="Detecter cameras et microphones" Command="{Binding DetectDevicesCommand}" />
             <ComboBox ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}" PlaceholderText="Camera"
                       IsVisible="{Binding !AudioOnly}" IsEnabled="{Binding !IsCapturing}">

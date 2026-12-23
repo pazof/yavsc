@@ -18,11 +18,18 @@ public sealed class UserDirectoryDto
 
 public sealed class FileEntryDto
 {
-    /// <summary>Identifiant de la ligne UploadedFile, pour l'attachement par référence.</summary>
-    public long? Id { get; set; }
     public string? Name { get; set; }
     public long Size { get; set; }
     public DateTime LastModified { get; set; }
+
+    public bool IsVideo =>
+        VideoExtensions.Contains(System.IO.Path.GetExtension(Name ?? string.Empty));
+
+    private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".3g2", ".3gp", ".asf", ".avi", ".f4v", ".flv", ".m2ts", ".m4v", ".mkv", ".mov", ".mp4",
+        ".mpeg", ".mpg", ".mts", ".mxf", ".ogv", ".ts", ".vob", ".webm", ".wmv"
+    };
 }
 
 public sealed class DirEntryDto
@@ -36,22 +43,20 @@ public sealed class DirEntryDto
 /// </summary>
 public sealed class AttachmentDto
 {
-    public long FileId { get; set; }
     /// <summary>Chemin relatif dans l'espace perso du propriétaire.</summary>
     public string? Path { get; set; }
     public long Size { get; set; }
     public string? ContentType { get; set; }
     public string? OwnerId { get; set; }
+    public string? OwnerName { get; set; }
 }
 
 /// <summary>
 /// Métadonnées d'un fichier reçu après un téléversement multipart vers
-/// <c>POST api/v1/fs/{subdir}</c>. Porte notamment l'identifiant
-/// <see cref="FileId"/> de la ligne UploadedFile créée côté serveur.
+/// <c>POST api/v1/fs/{subdir}</c>.
 /// </summary>
 public sealed class FileReceivedDto
 {
-    public long? FileId { get; set; }
     public string? FileName { get; set; }
     public long Length { get; set; }
     public string? ContentType { get; set; }

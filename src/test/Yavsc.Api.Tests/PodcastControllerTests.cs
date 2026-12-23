@@ -32,11 +32,14 @@ public sealed class PodcastControllerTests(ApiWebServerFixture fixture) : IClass
     [InlineData("/api/v1/podcasts/00000000-0000-0000-0000-000000000000/index.m3u8")]
     [InlineData("/api/v1/podcasts/00000000-0000-0000-0000-000000000000/segments/0.ts")]
     [InlineData("/api/v1/podcasts/00000000-0000-0000-0000-000000000000/replay.mp4")]
+    [InlineData("/api/v1/podcasts/00000000-0000-0000-0000-000000000000/editor")]
     [InlineData("/api/v1/podcasts/00000000-0000-0000-0000-000000000000/replay/retry")]
     public async Task Metadata_playlists_and_segments_are_never_anonymous(string path)
     {
         using var anonymous = Client(null);
-        var method = path.EndsWith("/retry", StringComparison.Ordinal) ? HttpMethod.Post : HttpMethod.Get;
+        var method = path.EndsWith("/retry", StringComparison.Ordinal)
+            || path.EndsWith("/editor", StringComparison.Ordinal)
+            ? HttpMethod.Post : HttpMethod.Get;
         using var response = await anonymous.SendAsync(new HttpRequestMessage(method, path), _ct);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         using var wrongScope = Client("bob", "profile");
@@ -69,13 +72,15 @@ public sealed class PodcastControllerTests(ApiWebServerFixture fixture) : IClass
         using var completed = await owner.PostAsync($"{path}/complete", null, _ct);
         Assert.Equal(HttpStatusCode.OK, completed.StatusCode);
         await WaitReplayAsync(owner, path, PodcastReplayState.Failed);
-        using var retryDenied = await listener.PostAsync($"{path}/replay/retry", null, _ct);
-        Assert.Equal(HttpStatusCode.Forbidden, retryDenied.StatusCode);
-        using var retry = await owner.PostAsync($"{path}/replay/retry", null, _ct);
-        Assert.Equal(HttpStatusCode.Accepted, retry.StatusCode);
-        Assert.NotNull(retry.Headers.Location);
+        using var editDenied = await listener.PostAsync($"{path}/editor", null, _ct);
+        Assert.Equal(HttpStatusCode.Forbidden, editDenied.StatusCode);
+        using var edit = await owner.PostAsync($"{path}/editor", null, _ct);
+        Assert.Equal(HttpStatusCode.Accepted, edit.StatusCode);
+        Assert.NotNull(edit.Headers.Location);
         await WaitReplayAsync(owner, path, PodcastReplayState.Failed);
-        var replay = await listener.GetStringAsync($"{path}/index.m3u8", _ct);
+        using var privatePlaylist = await listener.GetAsync($"{path}/index.m3u8", _ct);
+        Assert.Equal(HttpStatusCode.Forbidden, privatePlaylist.StatusCode);
+        var replay = await owner.GetStringAsync($"{path}/index.m3u8", _ct);
         Assert.Contains("#EXT-X-ENDLIST", replay);
         using var deleteDenied = await listener.DeleteAsync(path, _ct);
         Assert.Equal(HttpStatusCode.Forbidden, deleteDenied.StatusCode);
@@ -298,6 +303,7 @@ public sealed class PodcastControllerTests(ApiWebServerFixture fixture) : IClass
         Assert.True(paths.TryGetProperty("/api/v1/podcasts/{id}/replay.mp4", out var replay));
         Assert.True(replay.TryGetProperty("get", out _));
         Assert.True(replay.TryGetProperty("head", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/podcasts/{id}/editor", out _));
         Assert.True(paths.TryGetProperty("/api/v1/podcasts/{id}/replay/retry", out _));
     }
 }

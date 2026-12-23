@@ -5,6 +5,10 @@
 
 ### Added
 
+* [PostIt/Video] Open any supported video from the server-side personal file space in the replay editor. The generic `VideoEditorViewModel` derives the title from the relative filename, starts with an empty mark/range plan, discovers duration from LibVLC, and streams the existing `/files/{login}/{path}` resource through verified byte ranges without requiring a file id; the podcast-specific editor inherits the same editing surface and keeps save/publish persistence. An owner can open video editing for any ended podcast with media, including an audio-only live and an older replay whose original segments were purged; a missing private source is initialized on demand instead of being treated as an MP4 retry.
+
+* [PostIt/Live] Start an immediate broadcast from "Control live" without preparing a planned podcast first. A user-editable default title (`Direct`) is persisted in `PodcastDefaultTitle`, shown on the live page, and used when creating the spontaneous broadcast. A microphone with no selected camera enables the Start action and automatically takes the audio-only capture path.
+
 * [PostIt/Calls] Add group call invitations and participant state across SignalR, PostIt room multi-selection, Desktop, Android, and a Browser WebRTC adapter. Group sessions keep one accepted device per account, enforce relay-only policy per participant, and leave SFU media publishing behind an explicit configuration gate.
 
 * [PostIt/SFU] Activate group audio through a self-hosted .NET SIPSorcery sidecar using WHIP/WHEP, short scoped JWT access, relay-only TURN policy, and Browser, Android, and Linux Desktop media adapters. Add optional Compose deployment, health checks, cleanup limits, and focused SFU/security regressions.
@@ -14,6 +18,8 @@
 * [Yavsc/Deployment] Add opt-in Yavsc.Sfu publication, systemd unit and `sfu.*` nginx generation to `contrib/Makefile`, with required URL/origin/secret validation before production installation.
 
 ### Changed
+
+* [Yavsc/Files] Address personal files and estimate/query attachments by their relative path instead of `UploadedFile` ids. Upload/list no longer create or expose personal-file rows, and the obsolete ID join tables are removed in favor of persisted path lists.
 
 * [Build] Migrate the repository solution from `yavsc.sln` to the .NET solution XML format `yavsc.slnx`, and update VS Code solution selection accordingly.
 

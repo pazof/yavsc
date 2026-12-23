@@ -234,7 +234,7 @@ public sealed class LiveProcessor : ILiveProcessor, IDisposable
         finally { _gate.Release(); }
     }
 
-    public async Task RetryReplayAsync(Guid id, string ownerId, CancellationToken ct)
+    public async Task<PodcastResponse> InitializeEditorAsync(Guid id, string ownerId, CancellationToken ct)
     {
         await _gate.WaitAsync(ct);
         try
@@ -242,16 +242,52 @@ public sealed class LiveProcessor : ILiveProcessor, IDisposable
             await LoadAsync(ct);
             var document = Owned(id, ownerId);
             var podcast = document.Manifest.Podcast;
+            if (podcast.State is PodcastState.Live or PodcastState.Planned)
+                throw new PodcastException(409, "Seul un direct termine peut etre ouvert dans l'editeur video.");
+            var publishedSource = podcast.Replay is { State: PodcastReplayState.Ready, Bytes: > 0 }
+                && File.Exists(Path.Combine(DirectoryFor(id), ReplayFileName));
+            if (document.Manifest.Segments.Count == 0 && !publishedSource)
+                throw new PodcastException(409, "Aucune video n'est disponible pour cette emission.");
+
             if (podcast.RefineReplay)
             {
-                if (podcast.Draft?.State != PodcastDraftState.Failed)
-                    throw new PodcastException(409, "Seule une source de brouillon en echec peut etre relancee.");
-                await SetDraftAsync(document, podcast.Draft with { State = PodcastDraftState.Preparing, Error = null }, ct);
-                return;
+                if (podcast.Draft?.State is PodcastDraftState.Preparing or PodcastDraftState.Publishing
+                    || podcast is
+                    {
+                        OriginalsDeleted: false,
+                        Draft: { State: PodcastDraftState.Ready, SourceBytes: > 0 }
+                    })
+                    return podcast;
+                var draft = podcast.Draft is { State: PodcastDraftState.Failed } failed
+                    ? failed with { State = PodcastDraftState.Preparing, Error = null }
+                    : NewDraft();
+                var restored = podcast with
+                {
+                    Draft = draft,
+                    OriginalsDeleted = false,
+                    OriginalsExpireAt = podcast.OriginalsExpireAt
+                        ?? EndExpiry(podcast, _clock.GetUtcNow())
+                };
+                await SaveAsync(document with
+                {
+                    Manifest = document.Manifest with { Podcast = restored }
+                }, ct);
+                return restored;
             }
-            if (podcast.Replay?.State != PodcastReplayState.Failed)
-                throw new PodcastException(409, "Seul un replay en echec peut etre relance.");
-            await SetReplayAsync(document, new(PodcastReplayState.Pending), ct);
+
+            var refined = podcast with
+            {
+                RefineReplay = true,
+                Draft = NewDraft(),
+                OriginalsDeleted = false
+            };
+            refined = refined with { OriginalsExpireAt = EndExpiry(refined, _clock.GetUtcNow()) };
+            await SaveAsync(document with
+            {
+                Manifest = document.Manifest with { Podcast = refined }
+            }, ct);
+            _logger.LogInformation("Podcast {PodcastId} replay editing initialized by {OwnerId}", id, ownerId);
+            return refined;
         }
         finally { _gate.Release(); }
     }
@@ -286,6 +322,8 @@ public sealed class LiveProcessor : ILiveProcessor, IDisposable
         var directory = DirectoryFor(id);
         // A refined replay is first remuxed into a private, seekable editing source.
         var refine = document.Manifest.Podcast.RefineReplay;
+        var copyPublishedReplay = refine && document.Manifest.Segments.Count == 0
+            && document.Manifest.Podcast.Replay is { State: PodcastReplayState.Ready, Bytes: > 0 };
         var target = Path.Combine(directory, refine ? SourceFileName : ReplayFileName);
         var temporary = Path.Combine(directory, refine ? "source.tmp.mp4" : "replay.tmp.mp4");
         try
@@ -293,7 +331,17 @@ public sealed class LiveProcessor : ILiveProcessor, IDisposable
             if (allowance <= 1) throw new IOException("Quota de stockage des podcasts atteint.");
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(_options.ReplayTimeoutSeconds));
-            await remuxer.RemuxAsync(directory, document.Manifest.Segments.Count, temporary, allowance, timeout.Token);
+            if (copyPublishedReplay)
+            {
+                var replay = new FileInfo(Path.Combine(directory, ReplayFileName));
+                if (!replay.Exists || replay.Length <= 0 || replay.Length > allowance)
+                    throw new IOException("Taille du MP4 invalide ou quota atteint.");
+                await using var input = replay.OpenRead();
+                await using var output = File.Create(temporary);
+                await input.CopyToAsync(output, timeout.Token);
+            }
+            else
+                await remuxer.RemuxAsync(directory, document.Manifest.Segments.Count, temporary, allowance, timeout.Token);
             var bytes = new FileInfo(temporary).Length;
             if (bytes <= 0 || bytes > allowance) throw new IOException("Taille du MP4 invalide ou quota atteint.");
             await _gate.WaitAsync(ct);
@@ -336,7 +384,7 @@ public sealed class LiveProcessor : ILiveProcessor, IDisposable
                         await SetDraftAsync(current, draft with
                         {
                             State = PodcastDraftState.Failed, Error =
-                                "Preparation de la source impossible. L'auteur peut relancer la preparation."
+                                "Preparation de la video impossible. L'auteur peut rouvrir l'edition."
                         }, CancellationToken.None);
                     if (ct.IsCancellationRequested) throw;
                     return true;
@@ -344,7 +392,7 @@ public sealed class LiveProcessor : ILiveProcessor, IDisposable
                 var replay = ct.IsCancellationRequested
                     ? new PodcastReplayResponse(PodcastReplayState.Pending)
                     : new PodcastReplayResponse(PodcastReplayState.Failed, Error:
-                        "Preparation du MP4 impossible. L'auteur peut relancer la preparation.");
+                        "Preparation automatique du MP4 impossible. L'auteur peut ouvrir l'edition video.");
                 await SetReplayAsync(current, replay, CancellationToken.None);
             }
             finally { _gate.Release(); }

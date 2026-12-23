@@ -422,10 +422,8 @@ namespace Yavsc.ApiControllers
 
         // GET: api/v1/front/query/{queryId}/attachments?billingCode=…
         //
-        // Liste les fichiers de l'espace perso du client rattachés à la
-        // demande, par référence (UploadedFile). Lecture ouverte aux deux
-        // parties (client/fournisseur) de la demande et aux admin ; le
-        // téléchargement des octets est servi par le host Blogs.
+        // Liste les chemins de l'espace perso du client rattachés à la
+        // demande ; les octets restent servis par /files/{login}/{path}.
         [HttpGet("query/{queryId}/attachments")]
         public async Task<IActionResult> GetQueryAttachments(
             string billingCode, long queryId, CancellationToken token)
@@ -434,25 +432,29 @@ namespace Yavsc.ApiControllers
             if (error is not null) return error;
             if (query is null) return BadRequest(new { Error = "query not found" });
 
-            var attached = await dbContext.QueryAttachedFiles
-                .Where(a => a.CommandId == queryId)
-                .Select(a => new
+            var command = query as NominativeServiceCommand;
+            if (command is null) return BadRequest(new { Error = "query not found" });
+            var ownerName = await dbContext.Users
+                .Where(u => u.Id == command.ClientId)
+                .Select(u => u.UserName)
+                .FirstOrDefaultAsync(token);
+            var attached = (command.AttachedFiles ?? new List<string>())
+                .Select(path => new
                 {
-                    fileId = a.FileId,
-                    path = a.File.Path,
-                    size = a.File.Length,
-                    contentType = a.File.ContentType,
-                    ownerId = a.File.OwnerId
+                    path,
+                    size = 0L,
+                    contentType = (string?)null,
+                    ownerId = command.ClientId,
+                    ownerName
                 })
-                .ToListAsync(token);
+                .ToList();
             return Ok(attached);
         }
 
-        // POST: api/v1/front/query/{queryId}/attachments?billingCode=…   { fileId }
+        // POST: api/v1/front/query/{queryId}/attachments?billingCode=…   { path }
         //
-        // Attache un fichier de l'espace perso du client à sa demande, par
-        // référence. Réservé au client (rôle Client) : c'est lui qui
-        // documente sa demande. Le fichier doit lui appartenir.
+        // Attache un fichier de l'espace perso du client à sa demande par
+        // son chemin relatif. Réservé au client.
         [HttpPost("query/{queryId}/attachments")]
         public async Task<IActionResult> AttachQueryFile(
             string billingCode, long queryId, [FromBody] AttachFileRequest? body, CancellationToken token)
@@ -464,35 +466,24 @@ namespace Yavsc.ApiControllers
             if (role != ActorRole.Client && !User.IsInRole(Constants.AdminName))
                 return new StatusCodeResult(StatusCodes.Status403Forbidden);
 
-            if (body == null || body.FileId <= 0)
-                return BadRequest(new { error = "fileId required" });
-
-            var uid = User.GetUserId();
-            var file = await dbContext.UploadedFiles
-                .FirstOrDefaultAsync(f => f.Id == body.FileId, token);
-            if (file == null) return BadRequest(new { error = "file not found" });
-            if (file.OwnerId != uid && !User.IsInRole(Constants.AdminName))
-                return new StatusCodeResult(StatusCodes.Status403Forbidden);
-
-            var existing = await dbContext.QueryAttachedFiles
-                .FirstOrDefaultAsync(a => a.CommandId == queryId && a.FileId == body.FileId, token);
-            if (existing != null) return Ok(new { queryId, fileId = body.FileId });
-
-            dbContext.QueryAttachedFiles.Add(new QueryAttachedFile
-            {
-                CommandId = queryId,
-                FileId = body.FileId
-            });
+            var path = body?.Path?.Trim();
+            if (string.IsNullOrWhiteSpace(path) || !path.IsValidYavscPath())
+                return BadRequest(new { error = "path required" });
+            var command = query as NominativeServiceCommand;
+            if (command is null) return BadRequest(new { Error = "query not found" });
+            command.AttachedFiles ??= new List<string>();
+            if (!command.AttachedFiles.Contains(path, StringComparer.Ordinal))
+                command.AttachedFiles.Add(path);
             await dbContext.SaveChangesAsync(User.GetUserId(), token);
-            return Ok(new { queryId, fileId = body.FileId });
+            return Ok(new { queryId, path });
         }
 
-        // DELETE: api/v1/front/query/{queryId}/attachments/{fileId}?billingCode=…
+        // DELETE: api/v1/front/query/{queryId}/attachments?billingCode=…   { path }
         //
         // Détache un fichier de la demande. Réservé au client.
-        [HttpDelete("query/{queryId}/attachments/{fileId}")]
+        [HttpDelete("query/{queryId}/attachments")]
         public async Task<IActionResult> DetachQueryFile(
-            string billingCode, long queryId, long fileId, CancellationToken token)
+            string billingCode, long queryId, [FromBody] AttachFileRequest? body, CancellationToken token)
         {
             var (query, role, error) = await ResolveAndAuthorizeAsync(billingCode, queryId, token);
             if (error is not null) return error;
@@ -501,12 +492,13 @@ namespace Yavsc.ApiControllers
             if (role != ActorRole.Client && !User.IsInRole(Constants.AdminName))
                 return new StatusCodeResult(StatusCodes.Status403Forbidden);
 
-            var link = await dbContext.QueryAttachedFiles
-                .FirstOrDefaultAsync(a => a.CommandId == queryId && a.FileId == fileId, token);
-            if (link == null) return NotFound();
-            dbContext.QueryAttachedFiles.Remove(link);
+            var path = body?.Path?.Trim();
+            var command = query as NominativeServiceCommand;
+            if (string.IsNullOrWhiteSpace(path) || command?.AttachedFiles is null
+                || !command.AttachedFiles.Remove(path))
+                return NotFound();
             await dbContext.SaveChangesAsync(User.GetUserId(), token);
-            return Ok(new { queryId, fileId });
+            return Ok(new { queryId, path });
         }
     }
 

@@ -137,31 +137,34 @@ public sealed class FrontOfficeApiClient
     }
 
     /// <summary>
-    /// Attache un fichier de l'espace perso du client à sa demande
-    /// (<c>POST front/query/{queryId}/attachments</c>). Réservé au client.
+    /// Attache à la demande un fichier de l'espace perso du client par
+    /// son chemin relatif. Réservé au client.
     /// </summary>
-    public Task AttachQueryFileAsync(string billingCode, long queryId, long fileId, CancellationToken ct = default)
+    public Task AttachQueryFileAsync(string billingCode, long queryId, string filePath, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(billingCode))
             throw new ArgumentException("billingCode is required.", nameof(billingCode));
         if (queryId <= 0) throw new ArgumentOutOfRangeException(nameof(queryId));
-        if (fileId <= 0) throw new ArgumentOutOfRangeException(nameof(fileId));
+        if (string.IsNullOrWhiteSpace(filePath))
+            throw new ArgumentException("File path is required.", nameof(filePath));
         var path = $"{PathPrefix}/query/{queryId}/attachments?billingCode={Uri.EscapeDataString(billingCode)}";
-        return _api.CallAsync(HttpMethod.Post, Absolute(path), body: new { fileId }, ct: ct);
+        return _api.CallAsync(HttpMethod.Post, Absolute(path), body: new { path = filePath }, ct: ct);
     }
 
     /// <summary>
     /// Détache un fichier de la demande
-    /// (<c>DELETE front/query/{queryId}/attachments/{fileId}</c>). Réservé au client.
+    /// (<c>DELETE front/query/{queryId}/attachments</c>). Réservé au client.
     /// </summary>
-    public Task DetachQueryFileAsync(string billingCode, long queryId, long fileId, CancellationToken ct = default)
+    public Task DetachQueryFileAsync(
+        string billingCode, long queryId, string filePath, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(billingCode))
             throw new ArgumentException("billingCode is required.", nameof(billingCode));
         if (queryId <= 0) throw new ArgumentOutOfRangeException(nameof(queryId));
-        if (fileId <= 0) throw new ArgumentOutOfRangeException(nameof(fileId));
-        var path = $"{PathPrefix}/query/{queryId}/attachments/{fileId}?billingCode={Uri.EscapeDataString(billingCode)}";
-        return _api.CallAsync(HttpMethod.Delete, Absolute(path), ct: ct);
+        if (string.IsNullOrWhiteSpace(filePath))
+            throw new ArgumentException("File path is required.", nameof(filePath));
+        var path = $"{PathPrefix}/query/{queryId}/attachments?billingCode={Uri.EscapeDataString(billingCode)}";
+        return _api.CallAsync(HttpMethod.Delete, Absolute(path), body: new { path = filePath }, ct: ct);
     }
 
     private string Absolute(string relativePath) => new Uri(ResolveBusinessBaseAddress(), relativePath).ToString();

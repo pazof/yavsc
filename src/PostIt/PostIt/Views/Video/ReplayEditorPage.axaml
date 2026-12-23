@@ -4,9 +4,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:PostIt.ViewModels"
     xmlns:abs="using:Yavsc.Abstract.Streaming"
-    x:DataType="vm:ReplayEditorPageViewModel">
+    x:DataType="vm:VideoEditorViewModel">
     <Design.DataContext>
-        <vm:ReplayEditorPageViewModel />
+        <vm:VideoEditorDesignViewModel />
     </Design.DataContext>
     <Grid x:Name="EditorGrid" ColumnDefinitions="2*,*" RowDefinitions="Auto,*,Auto,Auto" Margin="16" ColumnSpacing="16" RowSpacing="8">
         <TextBlock x:Name="EditorTitle" Grid.ColumnSpan="2" Text="{Binding Title}" FontSize="22" TextWrapping="Wrap" />
@@ -25,9 +25,11 @@
         <ScrollViewer x:Name="EditPanel" Grid.Row="1" Grid.RowSpan="3" Grid.Column="1">
             <StackPanel Spacing="8">
                 <TextBlock Text="{Binding DraftState}" TextWrapping="Wrap" />
+                <TextBlock Text="Cette video provient de Mes fichiers. Ses marques et plages ne sont conservees que pendant cette session."
+                           IsVisible="{Binding ShowLocalOnlyNotice}" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding DurationSummary}" TextWrapping="Wrap" />
                 <TextBlock Text="Marques" FontWeight="SemiBold" />
-                <TextBlock Text="Les temps sont ceux de la source originale. Les miniatures restent locales et sont effacees en quittant l'editeur. Une marque nommee devient un chapitre du replay publie."
+                <TextBlock Text="{Binding MarkHelpText}"
                            TextWrapping="Wrap" />
                 <ItemsControl ItemsSource="{Binding Marks}">
                     <ItemsControl.ItemTemplate>
@@ -43,19 +45,19 @@
                                         </StackPanel>
                                         <TextBox Text="{Binding Title}" PlaceholderText="Titre du chapitre (facultatif)"
                                                  MaxLength="{x:Static abs:ReplayEditPlan.MaxChapterTitleLength}"
-                                                 IsEnabled="{Binding $parent[ContentPage].((vm:ReplayEditorPageViewModel)DataContext).CanEdit}" />
+                                                 IsEnabled="{Binding $parent[ContentPage].((vm:VideoEditorViewModel)DataContext).CanEdit}" />
                                         <WrapPanel>
                                             <Button Content="Aller" Margin="0,0,4,4"
-                                                    Command="{Binding $parent[ContentPage].((vm:ReplayEditorPageViewModel)DataContext).GoToMarkCommand}"
+                                                    Command="{Binding $parent[ContentPage].((vm:VideoEditorViewModel)DataContext).GoToMarkCommand}"
                                                     CommandParameter="{Binding}" />
                                             <Button Content="Debut" Margin="0,0,4,4"
-                                                    Command="{Binding $parent[ContentPage].((vm:ReplayEditorPageViewModel)DataContext).SetRangeStartCommand}"
+                                                    Command="{Binding $parent[ContentPage].((vm:VideoEditorViewModel)DataContext).SetRangeStartCommand}"
                                                     CommandParameter="{Binding}" />
                                             <Button Content="Fin" Margin="0,0,4,4"
-                                                    Command="{Binding $parent[ContentPage].((vm:ReplayEditorPageViewModel)DataContext).SetRangeEndCommand}"
+                                                    Command="{Binding $parent[ContentPage].((vm:VideoEditorViewModel)DataContext).SetRangeEndCommand}"
                                                     CommandParameter="{Binding}" />
                                             <Button Content="Retirer" Margin="0,0,4,4"
-                                                    Command="{Binding $parent[ContentPage].((vm:ReplayEditorPageViewModel)DataContext).RemoveMarkCommand}"
+                                                    Command="{Binding $parent[ContentPage].((vm:VideoEditorViewModel)DataContext).RemoveMarkCommand}"
                                                     CommandParameter="{Binding}" />
                                         </WrapPanel>
                                     </StackPanel>
@@ -78,18 +80,19 @@
                             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
                                 <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 <Button Grid.Column="1" Content="Retablir"
-                                        Command="{Binding $parent[ContentPage].((vm:ReplayEditorPageViewModel)DataContext).RestoreRangeCommand}"
+                                        Command="{Binding $parent[ContentPage].((vm:VideoEditorViewModel)DataContext).RestoreRangeCommand}"
                                         CommandParameter="{Binding}" />
                             </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <WrapPanel>
+                <WrapPanel IsVisible="{Binding CanPersistChanges}">
                     <Button Content="Enregistrer le brouillon" Command="{Binding SaveCommand}" Margin="0,0,8,8" />
                     <Button Content="Recharger" Command="{Binding ReloadCommand}" Margin="0,0,8,8" />
                     <Button Content="Publier" Command="{Binding PublishCommand}" Margin="0,0,8,8" />
                 </WrapPanel>
                 <TextBlock Text="La publication enregistre d'abord les modifications, puis remplace le replay une fois le MP4 prepare."
+                           IsVisible="{Binding CanPersistChanges}"
                            TextWrapping="Wrap" />
                 <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
             </StackPanel>

@@ -30,7 +30,8 @@ public static class ServiceCollectionHelpers
 
         var api = new YavscApiClient(settings, tokenStore);
         var client = new BlogApiClient(api, settings.BlogsApiUrl);
-        var userFilesClient = new UserFilesApiClient(api, settings.BlogsApiUrl);
+        var userFilesClient = new UserFilesApiClient(
+            api, settings.BlogsApiUrl, () => settings.Authentication.Authority);
         var circleClient = new CircleApiClient(api, settings.BlogsApiUrl);
         var blogAclClient = new BlogAclApiClient(api, settings.BlogsApiUrl);
         var userSearchClient = new UserSearchClient(api, settings.BlogsApiUrl);

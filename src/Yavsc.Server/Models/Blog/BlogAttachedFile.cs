@@ -37,12 +37,8 @@ namespace Yavsc.Models.Blog
     public string ContentType { get; set; }
 
     /// <summary>
-    /// Propriétaire du fichier dans l'espace de stockage personnel.
-    /// Renseigné pour les fichiers téléversés via <c>api/v1/fs</c>
-    /// (référencés par <see cref="EstimateAttachedFile"/> /
-    /// <see cref="QueryAttachedFile"/>). Reste <c>null</c> pour les
-    /// pièces jointes de blog historiques (<see cref="BlogAttachedFile"/>),
-    /// qui ne sont pas adressées par propriétaire.
+    /// Legacy owner metadata. Current personal files are addressed by path;
+    /// blog attachments normally leave this value null.
     /// </summary>
     public string? OwnerId { get; set; }
 

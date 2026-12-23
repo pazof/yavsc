@@ -12,6 +12,39 @@ namespace PostIt.Tests;
 public sealed class ReplayEditorTests(AvaloniaUiFixture ui)
 {
     [Fact]
+    public Task A_personal_file_uses_its_server_filename_and_starts_without_marks()
+        => ui.RunAsync(async () =>
+    {
+        var api = new PersonalFileApi();
+        var files = new UserFilesApiClient(
+            api, "https://blogs.example/api/v1/", () => "https://authority.example/");
+        var vm = new VideoEditorViewModel(
+            files,
+            "alice",
+            new FileEntryDto
+        {
+            Name = "Concert final.mp4",
+            Size = 4096
+            },
+            "captures/Concert final.mp4");
+
+        Assert.Equal("Concert final.mp4", vm.Title);
+        Assert.Equal("captures/Concert final.mp4", vm.UserFilePath);
+        Assert.Empty(vm.Marks);
+        Assert.Empty(vm.RemovedRanges);
+        Assert.True(vm.ShowLocalOnlyNotice);
+        Assert.False(vm.SaveCommand.CanExecute(null));
+        Assert.False(vm.PublishCommand.CanExecute(null));
+
+        vm.SetMediaDurationMs(30_000);
+        vm.CurrentTimeMs = 12_345;
+        await vm.AddMarkCommand.ExecuteAsync(null);
+
+        Assert.Equal(12_345, Assert.Single(vm.Marks).TimeMs);
+        Assert.True(vm.IsDirty);
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task Marks_are_added_at_the_current_time_once_and_ranges_flag_their_marks()
         => ui.RunAsync(() =>
     {
@@ -215,10 +248,10 @@ public sealed class ReplayEditorTests(AvaloniaUiFixture ui)
         finally { window.Close(); }
     }, TestContext.Current.CancellationToken);
 
-    private static ReplayEditorPageViewModel Editor(DraftApi api)
+    private static PodcastVideoEditorViewModel Editor(DraftApi api)
         => new(new PodcastApiClient(api, () => "https://api.example/"), api.Podcast);
 
-    private static void RemoveBetween(ReplayEditorPageViewModel vm, long start, long end)
+    private static void RemoveBetween(VideoEditorViewModel vm, long start, long end)
     {
         vm.SetRangeStartCommand.Execute(vm.Marks.Single(m => m.TimeMs == start));
         vm.SetRangeEndCommand.Execute(vm.Marks.Single(m => m.TimeMs == end));
@@ -274,5 +307,19 @@ public sealed class ReplayEditorTests(AvaloniaUiFixture ui)
             Http.Dispose();
             return ValueTask.CompletedTask;
         }
+    }
+
+    private sealed class PersonalFileApi : IYavscApiClient
+    {
+        public HttpClient Http { get; } = new();
+        public Task<T> CallAsync<T>(HttpMethod method, string path, object? body = null,
+            CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<T> CallAsync<T>(HttpMethod method, string path, Func<HttpContent> contentFactory,
+            CancellationToken ct = default) => throw new NotSupportedException();
+        public Task CallAsync(HttpMethod method, string path, object? body = null,
+            CancellationToken ct = default) => throw new NotSupportedException();
+        public Task CallAsync(HttpMethod method, string path, Func<HttpContent> contentFactory,
+            CancellationToken ct = default) => throw new NotSupportedException();
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

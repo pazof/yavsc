@@ -6,7 +6,7 @@ using Yavsc.Api.Client;
 
 namespace PostIt.Services;
 
-public sealed class PodcastReplayMediaInput : MediaInput
+public sealed class PodcastReplayMediaInput : MediaInput, IEditorMediaInput
 {
     private readonly PodcastApiClient _api;
     private readonly Guid _id;

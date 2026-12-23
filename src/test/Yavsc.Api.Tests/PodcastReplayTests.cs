@@ -72,7 +72,7 @@ public sealed class PodcastReplayTests : IDisposable
     }
 
     [Fact]
-    public async Task Failed_remux_cleans_partial_file_and_only_owner_can_retry()
+    public async Task Failed_remux_cleans_partial_file_and_only_owner_can_initialize_video_editing()
     {
         var processor = New();
         var podcast = await Complete(processor);
@@ -87,12 +87,62 @@ public sealed class PodcastReplayTests : IDisposable
         Assert.Equal(podcast.Bytes, failed.Bytes);
         Assert.False(File.Exists(Path.Combine(_root, podcast.Id.ToString("N"), "replay.tmp.mp4")));
         Assert.Equal(403, (await Assert.ThrowsAsync<PodcastException>(
-            () => processor.RetryReplayAsync(podcast.Id, "bob", _ct))).StatusCode);
-        await processor.RetryReplayAsync(podcast.Id, "alice", _ct);
-        Assert.Equal(409, (await Assert.ThrowsAsync<PodcastException>(
-            () => processor.RetryReplayAsync(podcast.Id, "alice", _ct))).StatusCode);
+            () => processor.InitializeEditorAsync(podcast.Id, "bob", _ct))).StatusCode);
+        await processor.InitializeEditorAsync(podcast.Id, "alice", _ct);
+        await processor.InitializeEditorAsync(podcast.Id, "alice", _ct);
+        var queued = (await processor.GetAsync(podcast.Id, _ct)).Podcast;
+        Assert.True(queued.RefineReplay);
+        Assert.Equal(PodcastDraftState.Preparing, queued.Draft?.State);
         Assert.True(await processor.PrepareNextReplayAsync(Bytes(4), _ct));
-        Assert.Equal(podcast.Bytes + 4, (await processor.GetAsync(podcast.Id, _ct)).Podcast.Bytes);
+        var ready = (await processor.GetAsync(podcast.Id, _ct)).Podcast;
+        Assert.Equal(PodcastDraftState.Ready, ready.Draft?.State);
+        Assert.Equal(4, ready.Draft!.SourceBytes);
+        Assert.Equal(podcast.Bytes + 4, ready.Bytes);
+    }
+
+    [Fact]
+    public async Task An_owned_audio_only_live_can_initialize_its_editing_draft_without_prior_refinement()
+    {
+        var processor = New();
+        var podcast = await processor.CreateAsync(
+            "alice", "Alice", "Direct audio", _ct, audioOnly: true);
+        await processor.AppendAsync(
+            podcast.Id, "alice", 0, 2, new MemoryStream(LiveProcessorTests.Packets()), _ct);
+        await processor.CompleteAsync(podcast.Id, "alice", _ct);
+
+        await processor.InitializeEditorAsync(podcast.Id, "alice", _ct);
+
+        var initialized = (await processor.GetAsync(podcast.Id, _ct)).Podcast;
+        Assert.True(initialized.AudioOnly);
+        Assert.True(initialized.RefineReplay);
+        Assert.Equal(PodcastDraftState.Preparing, initialized.Draft?.State);
+        Assert.Empty(initialized.Draft!.Marks);
+        Assert.Empty(initialized.Draft.RemovedRanges);
+        Assert.True(await processor.PrepareNextReplayAsync(Bytes(6), _ct));
+        var ready = (await processor.GetAsync(podcast.Id, _ct)).Podcast;
+        Assert.Equal(PodcastDraftState.Ready, ready.Draft?.State);
+        Assert.Equal(6, ready.Draft!.SourceBytes);
+    }
+
+    [Fact]
+    public async Task A_purged_podcast_can_recreate_its_editor_source_from_the_published_mp4()
+    {
+        var processor = New();
+        var podcast = await Publish(processor, await Refined(processor, sourceBytes: 10));
+        var purged = await processor.DeleteOriginalsAsync(podcast.Id, "alice", _ct);
+        Assert.True(purged.OriginalsDeleted);
+        Assert.Null(purged.Draft);
+        Assert.Equal(0, purged.SegmentCount);
+
+        await processor.InitializeEditorAsync(podcast.Id, "alice", _ct);
+        Assert.True(await processor.PrepareNextReplayAsync(new Remuxer(
+            (_, _, _, _, _) => throw new InvalidOperationException("Published MP4 must be copied.")), _ct));
+
+        var restored = (await processor.GetAsync(podcast.Id, _ct)).Podcast;
+        Assert.False(restored.OriginalsDeleted);
+        Assert.Equal(PodcastDraftState.Ready, restored.Draft?.State);
+        Assert.Equal(podcast.Replay!.Bytes, restored.Draft!.SourceBytes);
+        Assert.Equal(restored.Replay!.Bytes * 2, restored.Bytes);
     }
 
     [Fact]
@@ -501,8 +551,8 @@ public sealed class PodcastReplayTests : IDisposable
         Assert.Equal(interrupted.Bytes, failed.Bytes);
         Assert.False(File.Exists(Path.Combine(_root, podcast.Id.ToString("N"), "source.mp4")));
         Assert.Equal(403, (await Assert.ThrowsAsync<PodcastException>(
-            () => restarted.RetryReplayAsync(podcast.Id, "bob", _ct))).StatusCode);
-        await restarted.RetryReplayAsync(podcast.Id, "alice", _ct);
+            () => restarted.InitializeEditorAsync(podcast.Id, "bob", _ct))).StatusCode);
+        await restarted.InitializeEditorAsync(podcast.Id, "alice", _ct);
         Assert.True(await restarted.PrepareNextReplayAsync(Bytes(3), _ct));
         var completed = await restarted.CompleteAsync(podcast.Id, "alice", _ct);
         Assert.Equal(PodcastDraftState.Ready, completed.Draft?.State);

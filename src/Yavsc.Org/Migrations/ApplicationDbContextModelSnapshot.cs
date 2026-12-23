@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219181705_PodcastAudioOnly";
+    public override string LastMigrationId => "20261223194507_RemoveUserFileIds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1415,21 +1415,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Estimates");
             });
 
-        modelBuilder.Entity("Yavsc.Models.Billing.EstimateAttachedFile", b =>
-            {
-                b.Property<long>("FileId")
-                    .HasColumnType("bigint");
-
-                b.Property<long>("EstimateId")
-                    .HasColumnType("bigint");
-
-                b.HasKey("FileId", "EstimateId");
-
-                b.HasIndex("EstimateId");
-
-                b.ToTable("EstimateAttachedFiles");
-            });
-
         modelBuilder.Entity("Yavsc.Models.Billing.EstimateTemplate", b =>
             {
                 var id = b.Property<long>("Id")
@@ -1538,6 +1523,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric")
                     .HasDefaultValue(0m);
 
+                b.Property<string>("AttachedFilesString")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("");
+
                 b.Property<string>("ClientId")
                     .IsRequired()
                     .HasColumnType("text");
@@ -1627,21 +1618,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasDiscriminator<string>("Discriminator").HasValue("NominativeServiceCommand");
 
                 b.UseTphMappingStrategy();
-            });
-
-        modelBuilder.Entity("Yavsc.Models.Billing.QueryAttachedFile", b =>
-            {
-                b.Property<long>("FileId")
-                    .HasColumnType("bigint");
-
-                b.Property<long>("CommandId")
-                    .HasColumnType("bigint");
-
-                b.HasKey("FileId", "CommandId");
-
-                b.HasIndex("CommandId");
-
-                b.ToTable("QueryAttachedFiles");
             });
 
         modelBuilder.Entity("Yavsc.Models.Billing.Signature", b =>
@@ -4274,25 +4250,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Query");
             });
 
-        modelBuilder.Entity("Yavsc.Models.Billing.EstimateAttachedFile", b =>
-            {
-                b.HasOne("Yavsc.Models.Billing.Estimate", "Estimate")
-                    .WithMany()
-                    .HasForeignKey("EstimateId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
-                b.HasOne("Yavsc.Models.Blog.UploadedFile", "File")
-                    .WithMany()
-                    .HasForeignKey("FileId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
-                b.Navigation("Estimate");
-
-                b.Navigation("File");
-            });
-
         modelBuilder.Entity("Yavsc.Models.Billing.InvoicePayment", b =>
             {
                 b.HasOne("Yavsc.Models.Billing.NominativeServiceCommand", "Command")
@@ -4340,25 +4297,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("PerformerProfile");
 
                 b.Navigation("Regularization");
-            });
-
-        modelBuilder.Entity("Yavsc.Models.Billing.QueryAttachedFile", b =>
-            {
-                b.HasOne("Yavsc.Models.Billing.NominativeServiceCommand", "Command")
-                    .WithMany()
-                    .HasForeignKey("CommandId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
-                b.HasOne("Yavsc.Models.Blog.UploadedFile", "File")
-                    .WithMany()
-                    .HasForeignKey("FileId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
-                b.Navigation("Command");
-
-                b.Navigation("File");
             });
 
         modelBuilder.Entity("Yavsc.Models.Billing.Signature", b =>

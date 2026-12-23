@@ -112,6 +112,32 @@ public class FrontOfficeApiClientTests
             api.LastPath);
     }
 
+    [Fact]
+    public async Task Attachment_mutations_send_relative_paths_without_file_ids()
+    {
+        var api = new RecordingApi();
+        var estimate = new EstimateApiClient(api, "https://business.example/api/v1/");
+        var front = new FrontOfficeApiClient(api, "https://business.example/api/v1/");
+
+        await estimate.AttachFileAsync(7, "documents/spec.pdf");
+        Assert.Equal(HttpMethod.Post, api.LastMethod);
+        Assert.Equal(
+            "https://business.example/api/v1/estimate/7/attachments",
+            api.LastPath);
+        var estimateBody = System.Text.Json.JsonSerializer.Serialize(api.LastBody);
+        Assert.Contains("\"path\":\"documents/spec.pdf\"", estimateBody);
+        Assert.DoesNotContain("fileId", estimateBody, StringComparison.OrdinalIgnoreCase);
+
+        await front.DetachQueryFileAsync("Rdv", 42, "documents/spec.pdf");
+        Assert.Equal(HttpMethod.Delete, api.LastMethod);
+        Assert.Equal(
+            "https://business.example/api/v1/front/query/42/attachments?billingCode=Rdv",
+            api.LastPath);
+        var queryBody = System.Text.Json.JsonSerializer.Serialize(api.LastBody);
+        Assert.Contains("\"path\":\"documents/spec.pdf\"", queryBody);
+        Assert.DoesNotContain("fileId", queryBody, StringComparison.OrdinalIgnoreCase);
+    }
+
     private sealed class RecordingApi : IYavscApiClient
     {
         public HttpClient Http { get; } = new();

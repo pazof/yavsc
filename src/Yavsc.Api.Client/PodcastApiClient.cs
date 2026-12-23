@@ -57,8 +57,9 @@ public sealed class PodcastApiClient(IYavscApiClient api, Func<string> baseAddre
     public Task<PodcastResponse> CompleteAsync(Guid id, CancellationToken ct = default)
         => api.CallAsync<PodcastResponse>(HttpMethod.Post, Absolute($"{Prefix}/{id}/complete"), ct: ct);
 
-    public Task RetryReplayAsync(Guid id, CancellationToken ct = default)
-        => api.CallAsync(HttpMethod.Post, Absolute($"{Prefix}/{id}/replay/retry"), ct: ct);
+    /// <summary>Ensures that an ended owned podcast has a source available for video editing.</summary>
+    public Task<PodcastResponse> InitializeEditorAsync(Guid id, CancellationToken ct = default)
+        => api.CallAsync<PodcastResponse>(HttpMethod.Post, Absolute($"{Prefix}/{id}/editor"), ct: ct);
 
     /// <summary>Saves the marks and removed ranges of the owned draft; a stale revision fails with 409.</summary>
     public Task<PodcastResponse> SaveDraftAsync(Guid id, SavePodcastDraftRequest request, CancellationToken ct = default)

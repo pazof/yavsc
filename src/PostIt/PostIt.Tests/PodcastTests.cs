@@ -66,6 +66,20 @@ public sealed class PodcastTests
         await client.GetAsync(Id, TestContext.Current.CancellationToken);
         Assert.Equal($"https://api.example/api/v1/podcasts/{Id}", transport.Path);
     }
+
+    [Fact]
+    public async Task Initializing_video_editing_uses_the_editor_endpoint()
+    {
+        var transport = new RecordingTransport();
+        var client = new PodcastApiClient(transport, () => "https://api.example/");
+
+        var podcast = await client.InitializeEditorAsync(Id, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Id, podcast.Id);
+        Assert.Equal(HttpMethod.Post, transport.Method);
+        Assert.Equal($"https://api.example/api/v1/podcasts/{Id}/editor", transport.Path);
+    }
+
     [Fact]
     public void Authenticated_playback_reads_segments_in_order_and_reports_end_of_replay()
     {

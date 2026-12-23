@@ -121,15 +121,16 @@ public sealed class PodcastController(ILiveProcessor processor, IPodcastSchedule
         return File(await processor.OpenReplayAsync(id, ct), "video/mp4", enableRangeProcessing: true);
     }
 
-    /// <summary>Retries failed MP4 preparation. Only the broadcast owner can retry.</summary>
+    /// <summary>Ensures that an ended owned broadcast has a private source available for video editing.</summary>
+    [HttpPost("{id:guid}/editor")]
     [HttpPost("{id:guid}/replay/retry")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
-    public async Task<IActionResult> RetryReplay(Guid id, CancellationToken ct)
+    public async Task<IActionResult> InitializeEditor(Guid id, CancellationToken ct)
     {
         var ownerId = User.GetUserId();
         if (string.IsNullOrWhiteSpace(ownerId)) return Unauthorized();
-        await processor.RetryReplayAsync(id, ownerId, ct);
-        return AcceptedAtAction(nameof(Get), new { id }, value: null);
+        var podcast = await processor.InitializeEditorAsync(id, ownerId, ct);
+        return AcceptedAtAction(nameof(Get), new { id }, podcast);
     }
 
     /// <summary>Serves the authenticated event playlist, terminated for completed or interrupted replays.</summary>

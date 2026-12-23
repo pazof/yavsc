@@ -52,11 +52,16 @@ namespace Yavsc.Models.Billing
         /// </summary>
         /// <returns></returns>
         [NotMapped]
-        public List<string> AttachedFiles { get; set; }
+        public List<string> AttachedFiles { get; set; } = new();
         public string AttachedFilesString
         {
             get { return string.Join(":", AttachedFiles); }
-            set { AttachedFiles = value.Split(':').ToList(); }
+            set
+            {
+                AttachedFiles = string.IsNullOrEmpty(value)
+                    ? new List<string>()
+                    : value.Split(':', StringSplitOptions.RemoveEmptyEntries).ToList();
+            }
         }
 
         [ValidateNever]

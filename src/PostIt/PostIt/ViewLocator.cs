@@ -48,7 +48,7 @@ public class ViewLocator : IDataTemplate
             ScreenCaptureViewModel => services.GetRequiredService<ScreenCaptureView>(),
             BlogsViewModel => services.GetRequiredService<BlogsPage>(),
             VideoPageViewModel => services.GetRequiredService<VideoPage>(),
-            ReplayEditorPageViewModel => services.GetRequiredService<ReplayEditorPage>(),
+            VideoEditorViewModel => services.GetRequiredService<ReplayEditorPage>(),
             PodcastPreparationViewModel => services.GetRequiredService<PodcastPreparationPage>(),
             PodcastLiveViewModel => services.GetRequiredService<PodcastLivePage>(),
             PodcastReplaysViewModel => services.GetRequiredService<PodcastReplaysPage>(),

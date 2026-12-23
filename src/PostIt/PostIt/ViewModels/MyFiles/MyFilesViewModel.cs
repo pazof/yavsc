@@ -17,15 +17,17 @@ namespace PostIt.ViewModels;
 /// Gestion de l'espace de stockage personnel (« My Files ») :
 /// navigation dans l'arbre, téléversement, suppression, téléchargement.
 /// Sert aussi de **sélecteur** pour attacher un fichier à un devis
-/// (fournisseur) ou à une demande (client) par référence : lorsque
+/// (fournisseur) ou à une demande (client) par son chemin relatif : lorsque
 /// <see cref="IsPickerMode"/> est vrai, la sélection d'un fichier invoque
-/// <see cref="_onFilePicked"/> avec l'identifiant <see cref="FileEntryDto.Id"/>
-/// puis revient à la page précédente.
+/// <see cref="_onFilePicked"/> avec le chemin relatif
+/// puis revient à la page précédente. Une vidéo peut aussi être ouverte dans
+/// l'éditeur commun à partir de son chemin relatif sur le serveur.
 /// </summary>
 public partial class MyFilesViewModel : ViewModelBase
 {
     private readonly UserFilesApiClient _fs;
-    private readonly Action<long>? _onFilePicked;
+    private readonly Func<string, Task>? _onFilePicked;
+    private string? _ownerLogin;
 
     /// <summary>
     /// Sous-répertoire courant, relatif à la racine de l'espace perso
@@ -54,7 +56,9 @@ public partial class MyFilesViewModel : ViewModelBase
     public override bool CanNavigateNext { get => false; protected set { _ = value; } }
     public override bool CanNavigatePrevious { get => true; protected set { _ = value; } }
 
-    public MyFilesViewModel(UserFilesApiClient fs, Action<long>? onFilePicked = null)
+    public MyFilesViewModel(
+        UserFilesApiClient fs,
+        Func<string, Task>? onFilePicked = null)
     {
         _fs = fs ?? throw new ArgumentNullException(nameof(fs));
         _onFilePicked = onFilePicked;
@@ -75,6 +79,7 @@ public partial class MyFilesViewModel : ViewModelBase
         try
         {
             var dir = await _fs.ListAsync(CurrentPath).ConfigureAwait(true);
+            _ownerLogin = dir?.UserName;
             Files.Clear();
             SubDirectories.Clear();
             if (dir?.Files is not null)
@@ -158,11 +163,16 @@ public partial class MyFilesViewModel : ViewModelBase
     [RelayCommand]
     private async Task DownloadFileAsync(FileEntryDto? file)
     {
-        if (file is null || file.Id is null) return;
+        if (file is null) return;
         IsBusy = true;
         try
         {
-            var bytes = await _fs.DownloadFileAsync(file.Id.Value).ConfigureAwait(true);
+            var relativePath = CombinePath(CurrentPath, file.Name ?? string.Empty);
+            var bytes = await _fs.DownloadFileAsync(
+                    _ownerLogin ?? throw new InvalidOperationException(
+                        "Le login du propriétaire est indisponible."),
+                    relativePath)
+                .ConfigureAwait(true);
             var saved = await FileSaveHelpers.SaveAsync(file.Name ?? "file", "bin", bytes).ConfigureAwait(true);
             NotificationService.Instance.PostInfo(saved ? "Fichier enregistré." : "Téléchargement annulé.");
         }
@@ -177,11 +187,36 @@ public partial class MyFilesViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private async Task EditVideoAsync(FileEntryDto? file)
+    {
+        if (file is null || !file.IsVideo || file.Size <= 0)
+        {
+            NotificationService.Instance.PostWarning("Ce fichier n'est pas une video lisible.");
+            return;
+        }
+        var relativePath = CombinePath(CurrentPath, file.Name ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(relativePath))
+        {
+            NotificationService.Instance.PostWarning("Le chemin de cette video est indisponible.");
+            return;
+        }
+
+        var app = Application.Current as App
+            ?? throw new InvalidOperationException("Application PostIt indisponible.");
+        await app.PushPageAsync(new VideoEditorViewModel(
+            _fs,
+            _ownerLogin ?? throw new InvalidOperationException("Le login du propriétaire est indisponible."),
+            file,
+            relativePath))
+            .ConfigureAwait(true);
+    }
+
+    [RelayCommand]
     private async Task PickFileAsync(FileEntryDto? file)
     {
-        if (file is null || file.Id is null)
+        if (file is null)
         {
-            NotificationService.Instance.PostWarning("Ce fichier n'est pas référencé (aucun id). Téléversez-le d'abord.");
+            NotificationService.Instance.PostWarning("Sélectionnez un fichier.");
             return;
         }
 
@@ -193,7 +228,13 @@ public partial class MyFilesViewModel : ViewModelBase
             return;
         }
 
-        callback(file.Id.Value);
+        var relativePath = CombinePath(CurrentPath, file.Name ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(relativePath))
+        {
+            NotificationService.Instance.PostWarning("Le chemin du fichier est indisponible.");
+            return;
+        }
+        await callback(relativePath).ConfigureAwait(true);
         await GoBackAsync().ConfigureAwait(true);
     }
 
@@ -222,4 +263,5 @@ public partial class MyFilesViewModel : ViewModelBase
         var idx = current.LastIndexOf('/');
         return idx < 0 ? string.Empty : current[..idx];
     }
+
 }

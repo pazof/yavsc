@@ -53,7 +53,8 @@ public class MyFilesPageHeadlessTests(AvaloniaUiFixture ui)
     private static (MyFilesPage page, MyFilesViewModel vm, StubFsApi api) CreatePage()
     {
         var api = new StubFsApi();
-        var fsClient = new UserFilesApiClient(api, "https://blogs.example/api/v1/");
+        var fsClient = new UserFilesApiClient(
+            api, "https://blogs.example/api/v1/", () => "https://authority.example/");
         var vm = new MyFilesViewModel(fsClient);
         var page = new MyFilesPage { DataContext = vm };
         return (page, vm, api);
@@ -102,7 +103,6 @@ public class MyFilesPageHeadlessTests(AvaloniaUiFixture ui)
 
         // Sanity: the listing populated a file row.
         Assert.NotEmpty(vm.Files);
-        Assert.NotNull(vm.Files[0].Id);
 
         var downloadBtn = FindRowButton(page, "Télécharger");
         Assert.NotNull(downloadBtn);
@@ -119,7 +119,8 @@ public class MyFilesPageHeadlessTests(AvaloniaUiFixture ui)
         var recorded = false;
         for (int i = 0; i < 40; i++)
         {
-            if (api.Calls.Any(c => c.Method == HttpMethod.Get && c.Path == "fs/file/42"))
+            if (api.Calls.Any(c => c.Method == HttpMethod.Get
+                    && c.Path == "https://authority.example/files/alice/note.txt"))
             {
                 recorded = true;
                 break;
@@ -127,7 +128,7 @@ public class MyFilesPageHeadlessTests(AvaloniaUiFixture ui)
             await Task.Delay(25);
         }
         Assert.True(recorded,
-            "Clicking Télécharger must invoke GET fs/file/{id} on the API client.");
+            "Clicking Télécharger must invoke the existing /files/{login}/{path} URL.");
     }, TestContext.Current.CancellationToken);
 
     [Fact]
@@ -161,6 +162,24 @@ public class MyFilesPageHeadlessTests(AvaloniaUiFixture ui)
             "Clicking Supprimer must invoke DELETE fs/{path} on the API client.");
     }, TestContext.Current.CancellationToken);
 
+    [Fact]
+    public Task Video_files_expose_an_editor_action()
+        => ui.RunAsync(async () =>
+    {
+        var (page, vm, _) = await MountAsync();
+        var video = vm.Files.Single(file => file.IsVideo);
+        var editButton = page.GetVisualDescendants()
+            .OfType<Button>()
+            .FirstOrDefault(button =>
+                button.Content is string text && text == "Éditer la vidéo"
+                && ReferenceEquals(button.CommandParameter, video));
+
+        Assert.NotNull(editButton);
+        Assert.NotNull(editButton!.Command);
+        Assert.True(editButton.IsVisible);
+        Assert.True(editButton.Command!.CanExecute(video));
+    }, TestContext.Current.CancellationToken);
+
     private sealed class StubFsApi : IYavscApiClient
     {
         public HttpClient Http { get; } = new();
@@ -180,7 +199,11 @@ public class MyFilesPageHeadlessTests(AvaloniaUiFixture ui)
                     UserName = "alice",
                     Files = new[]
                     {
-                        new FileEntryDto { Id = 42, Name = "note.txt", Size = 4 }
+                        new FileEntryDto { Name = "note.txt", Size = 4 },
+                        new FileEntryDto
+                        {
+                            Name = "clip.mp4", Size = 128
+                        }
                     }
                 };
                 return Task.FromResult((T)(object)dir);
@@ -204,6 +227,18 @@ public class MyFilesPageHeadlessTests(AvaloniaUiFixture ui)
         {
             Record(method, path, null);
             return Task.FromResult(new byte[] { 1, 2, 3, 4 });
+        }
+
+        public Task<HttpResponseMessage> SendAuthenticatedAsync(
+            Func<HttpRequestMessage> requestFactory, CancellationToken ct = default)
+        {
+            using var request = requestFactory();
+            var path = request.RequestUri?.AbsoluteUri ?? string.Empty;
+            Record(request.Method, path, null);
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent([1, 2, 3, 4])
+            });
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
